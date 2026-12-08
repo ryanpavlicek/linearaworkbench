@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Pin as PinIcon, X } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import { wordToPhonetic } from "../lib/algorithms";
 import { normalizeSignLabel } from "../lib/helpers";
@@ -110,12 +111,13 @@ export function PinRail() {
           </button>
         )}
         <button
-          className="btn btn-outline btn-sm"
+          type="button"
+          className="modal-close"
           onClick={() => setVisible(false)}
           title="Hide pin rail"
-          style={{ padding: "2px 6px", fontSize: 10 }}
+          aria-label="Hide pin rail"
         >
-          ✕
+          <X size={13} aria-hidden="true" />
         </button>
       </div>
       {pins.length === 0 ? (
@@ -123,7 +125,7 @@ export function PinRail() {
           style={{
             padding: "16px 14px",
             color: "var(--text-muted)",
-            font: "12px/1.6 var(--serif)",
+            font: "12.5px/1.6 var(--serif)",
           }}
         >
           No pins yet. Open any word or inscription and click{" "}
@@ -134,7 +136,7 @@ export function PinRail() {
               whiteSpace: "nowrap",
             }}
           >
-            ☆ Pin
+            Pin
           </span>{" "}
           to keep it here while you explore other modules.
         </div>
@@ -164,17 +166,7 @@ function PinCard({ pin }: { pin: Pin }) {
   }
 
   return (
-    <div
-      style={{
-        background: "var(--surface-1)",
-        border: "1px solid var(--border)",
-        borderRadius: 6,
-        padding: 8,
-        marginBottom: 6,
-        cursor: "pointer",
-      }}
-      onClick={open}
-    >
+    <div className="pin-card" onClick={open}>
       <div
         style={{
           display: "flex",
@@ -184,33 +176,24 @@ function PinCard({ pin }: { pin: Pin }) {
         }}
       >
         <span
-          className="tag"
-          style={{
-            background: pin.kind === "word" ? "#5b9eff14" : "#9b7cf014",
-            color: pin.kind === "word" ? "var(--ac)" : "var(--pu)",
-            border: "1px solid currentColor",
-            fontSize: 8,
-          }}
+          className={`tag ${pin.kind === "word" ? "tag-accent" : "tag-domain"}`}
+          style={{ fontSize: 8.5 }}
         >
           {pin.kind === "word" ? "WORD" : "INS"}
         </span>
         <span style={{ flex: 1 }} />
         <button
-          className="dim"
-          style={{
-            background: "none",
-            padding: 2,
-            cursor: "pointer",
-            fontSize: 11,
-            color: "var(--rd)",
-          }}
+          type="button"
+          className="modal-close"
+          style={{ width: 22, height: 22, color: "var(--text-muted)" }}
           onClick={(e) => {
             e.stopPropagation();
             unpin(pin.id);
           }}
           title="Unpin"
+          aria-label="Unpin"
         >
-          ✕
+          <X size={12} aria-hidden="true" />
         </button>
       </div>
       {pin.kind === "word" ? (
@@ -324,14 +307,25 @@ export function PinButton({
   const setVisible = useWorkbench((s) => s.setPinRailVisible);
   return (
     <button
+      type="button"
       className={`btn btn-outline ${size === "sm" ? "btn-sm" : ""}`}
+      style={
+        isPinned
+          ? {
+              color: "var(--ac)",
+              borderColor: "var(--ac)",
+              background: "var(--ac-soft)",
+            }
+          : undefined
+      }
       onClick={() => {
         toggle(kind, value);
         if (!isPinned) setVisible(true);
       }}
       title={isPinned ? "Unpin" : "Pin to right rail"}
     >
-      {isPinned ? "★ Pinned" : "☆ Pin"}
+      <PinIcon size={12} aria-hidden="true" />
+      <span>{isPinned ? "Pinned" : "Pin"}</span>
     </button>
   );
 }

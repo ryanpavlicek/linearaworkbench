@@ -1,3 +1,4 @@
+import { Link2 } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 
 // Copies the current address — the hash permalink already reflects the open
@@ -8,6 +9,7 @@ export function CopyLinkButton() {
   const toast = useWorkbench((s) => s.toast_show);
   return (
     <button
+      type="button"
       className="modal-close"
       aria-label="Copy link to this view"
       title="Copy link to this view"
@@ -23,7 +25,7 @@ export function CopyLinkButton() {
         );
       }}
     >
-      🔗
+      <Link2 size={14} aria-hidden="true" />
     </button>
   );
 }

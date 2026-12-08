@@ -42,7 +42,7 @@ export function App() {
     const meta = document.querySelector<HTMLMetaElement>(
       'meta[name="theme-color"]',
     );
-    if (meta) meta.content = theme === "light" ? "#f7f8fa" : "#11151c";
+    if (meta) meta.content = theme === "light" ? "#f6f2ea" : "#171411";
   }, [settings.theme]);
   // Honor the toggle literally: if the rail is set visible, reserve its
   // grid column. The PinRail component renders a hint when there are no

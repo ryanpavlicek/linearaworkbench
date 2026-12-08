@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useWorkbench } from "../store/workbench";
 import { wordToPhonetic } from "../lib/algorithms";
 import { normalizeSignLabel } from "../lib/helpers";
+import { useFloatingPosition } from "../lib/popover";
 
 interface Props {
   kind: "word" | "inscription";
@@ -13,9 +14,9 @@ interface Props {
 
 const HOVER_DELAY = 300;
 
-// Lightweight hover tooltip-card for words and inscriptions. Renders via
-// portal to escape table overflow clipping. Click anywhere in the trigger
-// still fires the original onClick — the preview is just a peek.
+// Lightweight hover tooltip-card for words and inscriptions. Uses Floating UI
+// via portal so cards escape table overflow clipping and flip cleanly away
+// from all viewport edges.
 export function HoverPreview({
   kind,
   value,
@@ -24,9 +25,14 @@ export function HoverPreview({
 }: Props) {
   const enabled = useWorkbench((s) => s.settings.hoverPreviews);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  const pos = useFloatingPosition(open, wrapRef, cardRef, {
+    placement: "bottom-start",
+    gap: 6,
+  });
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
@@ -36,11 +42,7 @@ export function HoverPreview({
     if (!enabled) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      const el = wrapRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      setPos({ x: r.left, y: r.bottom + 4 });
-      setOpen(true);
+      if (wrapRef.current) setOpen(true);
     }, delay);
   }
   function onLeave() {
@@ -58,59 +60,30 @@ export function HoverPreview({
       {children}
       {open &&
         createPortal(
-          <PreviewCard
-            kind={kind}
-            value={value}
-            x={pos.x}
-            y={pos.y}
-            onClose={() => setOpen(false)}
-          />,
+          <div
+            ref={cardRef}
+            className="popover-surface"
+            style={{
+              position: "fixed",
+              left: pos.left,
+              top: pos.top,
+              zIndex: 200,
+              width: 288,
+              padding: 12,
+              pointerEvents: "none",
+              font: "12px var(--sans)",
+              visibility: pos.ready ? "visible" : "hidden",
+            }}
+          >
+            {kind === "word" ? (
+              <WordPreviewBody word={value} />
+            ) : (
+              <InscriptionPreviewBody id={value} />
+            )}
+          </div>,
           document.body,
         )}
     </span>
-  );
-}
-
-function PreviewCard({
-  kind,
-  value,
-  x,
-  y,
-}: {
-  kind: "word" | "inscription";
-  value: string;
-  x: number;
-  y: number;
-  onClose: () => void;
-}) {
-  // Position adjustment to keep card on-screen
-  const vw = window.innerWidth;
-  const cardWidth = 280;
-  const left = Math.min(x, vw - cardWidth - 8);
-  return (
-    <div
-      style={{
-        position: "fixed",
-        left,
-        top: y,
-        zIndex: 200,
-        width: cardWidth,
-        background: "var(--surface-0)",
-        border: "1px solid var(--border-strong)",
-        borderRadius: 8,
-        padding: 10,
-        boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
-        pointerEvents: "none",
-        animation: "fadeIn 80ms ease",
-        font: "12px var(--sans)",
-      }}
-    >
-      {kind === "word" ? (
-        <WordPreviewBody word={value} />
-      ) : (
-        <InscriptionPreviewBody id={value} />
-      )}
-    </div>
   );
 }
 
@@ -144,30 +117,25 @@ function WordPreviewBody({ word }: { word: string }) {
         <div
           style={{
             fontFamily: "var(--glyph)",
-            fontSize: 22,
+            fontSize: 24,
             marginBottom: 4,
             color: "var(--text)",
+            lineHeight: 1.2,
           }}
         >
           {glyphs}
         </div>
       )}
-      <div style={{ fontWeight: 600, marginBottom: 2 }}>{word}</div>
+      <div style={{ fontWeight: 600, marginBottom: 2, fontFamily: "var(--mono)" }}>
+        {word}
+      </div>
       <div className="dim" style={{ fontSize: 11, marginBottom: 6 }}>
         /{phonetic}/ · ×{entry.count} · {entry.sites.size} site
         {entry.sites.size === 1 ? "" : "s"}
       </div>
       {top.length > 0 && (
         <>
-          <div
-            className="dim"
-            style={{
-              font: "600 9px var(--sans)",
-              textTransform: "uppercase",
-              letterSpacing: 0.6,
-              marginBottom: 2,
-            }}
-          >
+          <div className="popover-heading" style={{ marginBottom: 3, fontSize: 9 }}>
             Top co-occurrences
           </div>
           <div className="dim" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>
@@ -188,18 +156,21 @@ function InscriptionPreviewBody({ id }: { id: string }) {
         <div
           style={{
             fontFamily: "var(--glyph)",
-            fontSize: 18,
+            fontSize: 19,
             marginBottom: 6,
             color: "var(--text)",
             whiteSpace: "pre-wrap",
             maxHeight: 80,
             overflow: "hidden",
+            lineHeight: 1.35,
           }}
         >
           {ins.glyphs}
         </div>
       )}
-      <div style={{ fontWeight: 600, marginBottom: 2 }}>{ins.id}</div>
+      <div style={{ fontWeight: 600, marginBottom: 2, fontFamily: "var(--mono)" }}>
+        {ins.id}
+      </div>
       <div className="dim" style={{ fontSize: 11 }}>
         {ins.site}
         {ins.context && ` · ${ins.context}`}

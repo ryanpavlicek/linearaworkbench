@@ -1,4 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Layers,
+  MapPin,
+  ScrollText,
+  Search,
+  Shuffle,
+  Type,
+} from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { MODULE_GROUPS } from "../modules/registry";
@@ -68,6 +76,15 @@ function matchKeys(
   return [...exact, ...partial].slice(0, cap);
 }
 
+function ResultIcon({ kind }: { kind: PaletteResult["kind"] }) {
+  const props = { size: 14, className: "cmd-row-icon", "aria-hidden": true as const };
+  if (kind === "inscription") return <ScrollText {...props} />;
+  if (kind === "word") return <Type {...props} />;
+  if (kind === "site") return <MapPin {...props} />;
+  if (kind === "command") return <Shuffle {...props} />;
+  return <Layers {...props} />;
+}
+
 export function CommandPalette({
   open,
   onClose,
@@ -112,7 +129,7 @@ export function CommandPalette({
       out.push({
         kind: "command",
         command: "random",
-        name: "🎲 Random tablet",
+        name: "Random tablet",
         tag: "Command",
       });
     }
@@ -132,7 +149,7 @@ export function CommandPalette({
     return out;
   }, [query, corpus]);
 
-  // Keep highlight in range and scrolled into view
+  // Keep highlight in range
   useEffect(() => {
     if (highlight >= results.length) setHighlight(0);
   }, [results.length, highlight]);
@@ -161,108 +178,108 @@ export function CommandPalette({
     >
       <div
         ref={boxRef}
+        className="cmd-palette"
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "min(560px, 94vw)",
-          background: "var(--surface-0)",
-          border: "1px solid var(--border-strong)",
-          borderRadius: "var(--r-lg)",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.55)",
-          overflow: "hidden",
-        }}
       >
-        <input
-          className="input"
-          autoFocus
-          value={query}
-          placeholder="Jump to a module, tablet, word, or site…"
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setHighlight(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setHighlight((h) => Math.min(h + 1, results.length - 1));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setHighlight((h) => Math.max(h - 1, 0));
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              choose(results[highlight]);
-            } else if (e.key === "Escape") {
-              onClose();
-            }
-          }}
-          style={{
-            width: "100%",
-            border: "none",
-            borderBottom: "1px solid var(--border)",
-            borderRadius: 0,
-            fontSize: 15,
-            padding: "12px 14px",
-          }}
-        />
-        <div
-          ref={listRef}
-          style={{ maxHeight: "55vh", overflowY: "auto", padding: 4 }}
-        >
-          {results.length === 0 && (
-            <div className="dim" style={{ padding: 14, fontSize: 13 }}>
-              Nothing matches "{query}".
-            </div>
-          )}
-          {results.map((r, i) => (
-            <div
-              key={`${r.kind}:${r.kind === "module" ? r.module.id : r.kind === "command" ? r.command : r.value}`}
-              onMouseEnter={() => setHighlight(i)}
-              onClick={() => choose(r)}
-              ref={(el) => {
-                if (i === highlight && el)
-                  el.scrollIntoView({ block: "nearest" });
-              }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-                padding: "8px 12px",
-                borderRadius: "var(--r-sm)",
-                cursor: "pointer",
-                background: i === highlight ? "var(--ac-soft)" : "transparent",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 13,
-                  color: i === highlight ? "var(--ac)" : "var(--text)",
-                  fontWeight: i === highlight ? 600 : 400,
-                }}
-              >
-                {r.name}
-              </span>
-              <span
-                className="tag tag-domain"
-                style={{ fontSize: 9, flexShrink: 0 }}
-              >
-                {r.tag}
-              </span>
-            </div>
-          ))}
+        <div className="cmd-header">
+          <Search size={16} className="cmd-header-icon" aria-hidden="true" />
+          <input
+            className="cmd-input"
+            autoFocus
+            value={query}
+            placeholder="Jump to a module, tablet, word, or site…"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setHighlight(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setHighlight((h) => Math.min(h + 1, results.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setHighlight((h) => Math.max(h - 1, 0));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                choose(results[highlight]);
+              } else if (e.key === "Escape") {
+                onClose();
+              }
+            }}
+          />
+          <kbd className="kbd">ESC</kbd>
         </div>
-        <div
-          style={{
-            padding: "6px 12px",
-            borderTop: "1px solid var(--border)",
-            fontSize: 10,
-            color: "var(--text-muted)",
-            fontFamily: "var(--mono)",
-          }}
-        >
-          ↑↓ navigate · ⏎ open · esc close
+
+        <div ref={listRef} className="cmd-list" role="listbox">
+          {results.length === 0 ? (
+            <div
+              className="dim"
+              style={{ padding: "24px 14px", textAlign: "center", fontSize: 12 }}
+            >
+              No matching module, tablet, word, or site.
+            </div>
+          ) : (
+            results.map((r, idx) => {
+              const key =
+                r.kind === "module"
+                  ? `m:${r.module.id}`
+                  : r.kind === "command"
+                    ? `c:${r.command}`
+                    : `${r.kind}:${r.value}`;
+              const isAct = idx === highlight;
+              const tagClass =
+                r.kind === "inscription"
+                  ? "tag tag-accent"
+                  : r.kind === "site"
+                    ? "tag tag-site"
+                    : r.kind === "word"
+                      ? "tag tag-warn"
+                      : "tag tag-domain";
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="option"
+                  aria-selected={isAct}
+                  className={`cmd-row${isAct ? " active" : ""}`}
+                  onMouseEnter={() => setHighlight(idx)}
+                  onClick={() => choose(r)}
+                >
+                  <ResultIcon kind={r.kind} />
+                  <span
+                    className="cmd-row-name"
+                    style={
+                      r.kind === "inscription" || r.kind === "word"
+                        ? { fontFamily: "var(--mono)" }
+                        : undefined
+                    }
+                  >
+                    {r.name}
+                  </span>
+                  <span className={tagClass}>{r.tag}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <div className="cmd-footer">
+          <span className="cmd-footer-item">
+            <kbd className="kbd">↑↓</kbd> navigate
+          </span>
+          <span className="cmd-footer-item">
+            <kbd className="kbd">↵</kbd> open
+          </span>
+          <span className="cmd-footer-item">
+            <kbd className="kbd">Esc</kbd> close
+          </span>
+          <span style={{ flex: 1 }} />
+          <span className="mono" style={{ fontSize: 10 }}>
+            {results.length} item{results.length === 1 ? "" : "s"}
+          </span>
         </div>
       </div>
     </div>

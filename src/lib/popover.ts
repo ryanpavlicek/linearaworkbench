@@ -1,3 +1,13 @@
+import { useEffect, useState, type RefObject } from "react";
+import {
+  autoUpdate,
+  computePosition,
+  flip,
+  offset,
+  shift,
+  type Placement,
+} from "@floating-ui/dom";
+
 // Position a popover anchored under a trigger element, clamped to the viewport.
 //
 // The popover is rendered with `position: fixed` and these JS-computed coords.
@@ -14,7 +24,7 @@ export function anchoredPopoverPos(
   opts: { align?: "left" | "right"; gap?: number } = {},
 ): { top: number; left: number } {
   const r = trigger.getBoundingClientRect();
-  const gap = opts.gap ?? 4;
+  const gap = opts.gap ?? 6;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const align = opts.align ?? "left";
@@ -30,4 +40,50 @@ export function anchoredPopoverPos(
   }
   top = Math.max(8, top);
   return { top, left };
+}
+
+/**
+ * Viewport-aware fixed positioning powered by Floating UI (`offset` + `flip` +
+ * `shift` + `autoUpdate`). Automatically tracks scroll/resize while open and
+ * falls back gracefully in non-layout test environments (jsdom).
+ */
+export function useFloatingPosition(
+  open: boolean,
+  referenceRef: RefObject<HTMLElement | null>,
+  floatingRef: RefObject<HTMLElement | null>,
+  opts: { placement?: Placement; gap?: number; padding?: number } = {},
+): { top: number; left: number; ready: boolean } {
+  const { placement = "bottom-start", gap = 6, padding = 8 } = opts;
+  const [coords, setCoords] = useState({ top: 0, left: 0, ready: false });
+
+  useEffect(() => {
+    if (!open) {
+      setCoords((c) => (c.ready ? { ...c, ready: false } : c));
+      return;
+    }
+    const refEl = referenceRef.current;
+    const floatEl = floatingRef.current;
+    if (!refEl || !floatEl) return;
+
+    let cancelled = false;
+    const update = () => {
+      void computePosition(refEl, floatEl, {
+        strategy: "fixed",
+        placement,
+        middleware: [offset(gap), flip({ padding }), shift({ padding })],
+      }).then(({ x, y }) => {
+        if (!cancelled) {
+          setCoords({ top: Math.round(y), left: Math.round(x), ready: true });
+        }
+      });
+    };
+
+    const cleanup = autoUpdate(refEl, floatEl, update);
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [open, referenceRef, floatingRef, placement, gap, padding]);
+
+  return coords;
 }

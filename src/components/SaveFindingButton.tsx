@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { BookmarkPlus } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import type { ModuleId } from "../lib/types";
-import { anchoredPopoverPos } from "../lib/popover";
+import { useFloatingPosition } from "../lib/popover";
 
 interface Props {
   module: ModuleId;
@@ -34,10 +35,9 @@ interface Props {
 }
 
 /**
- * Drop-in "save this result" control for any analysis module. Opens a small
- * popover (editable title + optional note + a preview of the summary) and
- * writes a Finding to the store — which is tracked in the Findings list,
- * exportable, and compiled into the Research Report.
+ * Drop-in "save this result" control for any analysis module. Opens a compact
+ * Floating UI popover (editable title + optional note + a preview of the
+ * summary) and writes a Finding to the store.
  */
 export function SaveFindingButton({
   module,
@@ -48,7 +48,7 @@ export function SaveFindingButton({
   payloadFn,
   reportFn,
   disabled,
-  label = "💾 Save to findings",
+  label = "Save to findings",
 }: Props) {
   const addFinding = useWorkbench((s) => s.addFinding);
   const toast = useWorkbench((s) => s.toast_show);
@@ -60,7 +60,11 @@ export function SaveFindingButton({
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  const pos = useFloatingPosition(open, triggerRef, popoverRef, {
+    placement: "bottom-end",
+    gap: 6,
+  });
 
   // Re-seed the title from the current view whenever the popover is closed.
   useEffect(() => {
@@ -125,6 +129,8 @@ export function SaveFindingButton({
     }
   }
 
+  const cleanLabel = label.replace(/^💾\s*/, "");
+
   return (
     <span className="inline-annot" ref={ref}>
       <button
@@ -132,84 +138,86 @@ export function SaveFindingButton({
         type="button"
         className="btn btn-sm"
         disabled={disabled}
-        onClick={() => {
-          if (!open && triggerRef.current)
-            setPos(anchoredPopoverPos(triggerRef.current, 320, 360));
-          setOpen((o) => !o);
-        }}
+        onClick={() => setOpen((o) => !o)}
         title="Save this result to your findings — tracked, exportable, and added to the research report"
       >
-        {label}
+        <BookmarkPlus size={13} aria-hidden="true" />
+        <span>{cleanLabel}</span>
       </button>
       {open &&
         createPortal(
           <div
             ref={popoverRef}
-            className="inline-annot-pop"
+            className="popover-surface"
             style={{
               position: "fixed",
-            top: pos?.top ?? 0,
-            left: pos?.left ?? 0,
-            right: "auto",
-            width: 320,
-            zIndex: 1000,
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="inline-annot-head">Save finding · {moduleLabel}</div>
-          <input
-            ref={inputRef}
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Title"
-            style={{ width: "100%", fontSize: 12 }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") save();
+              top: pos.top,
+              left: pos.left,
+              width: 320,
+              padding: 12,
+              zIndex: 1000,
+              visibility: pos.ready ? "visible" : "hidden",
             }}
-          />
-          <div
-            style={{
-              fontSize: 11,
-              margin: "8px 0",
-              whiteSpace: "pre-wrap",
-              maxHeight: 90,
-              overflowY: "auto",
-              background: "var(--surface-1)",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              padding: 6,
-              color: "var(--text-dim)",
-            }}
+            onClick={(e) => e.stopPropagation()}
           >
-            {summary}
-          </div>
-          <textarea
-            className="input"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Notes (optional)…"
-            rows={2}
-            style={{
-              width: "100%",
-              resize: "vertical",
-              fontFamily: "var(--serif)",
-              fontSize: 12,
-            }}
-          />
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}
-          >
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={save}
-              disabled={busy}
+            <div className="popover-heading">Save finding · {moduleLabel}</div>
+            <input
+              ref={inputRef}
+              className="input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Title"
+              style={{ width: "100%", fontSize: 12 }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") save();
+              }}
+            />
+            <div
+              style={{
+                fontSize: 11,
+                margin: "8px 0",
+                whiteSpace: "pre-wrap",
+                maxHeight: 90,
+                overflowY: "auto",
+                background: "var(--surface-1)",
+                border: "1px solid var(--border)",
+                borderRadius: 5,
+                padding: 8,
+                color: "var(--text-dim)",
+              }}
             >
-              {busy ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </div>,
+              {summary}
+            </div>
+            <textarea
+              className="input"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Notes (optional)…"
+              rows={2}
+              style={{
+                width: "100%",
+                resize: "vertical",
+                fontFamily: "var(--serif)",
+                fontSize: 12.5,
+              }}
+            />
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                marginTop: 10,
+              }}
+            >
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={save}
+                disabled={busy}
+              >
+                {busy ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>,
           document.body,
         )}
     </span>

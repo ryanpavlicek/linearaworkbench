@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Filter, X } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import {
   isScopeActive,
@@ -7,7 +8,7 @@ import {
   useScopeOptions,
   useScopedCorpus,
 } from "../store/scope";
-import { anchoredPopoverPos } from "../lib/popover";
+import { useFloatingPosition } from "../lib/popover";
 import { KEYS, loadJson, saveJson } from "../lib/persistence";
 import type { CorpusScope } from "../lib/types";
 
@@ -40,13 +41,17 @@ export function ScopeControl() {
   const scoped = useScopedCorpus();
 
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
   const [presets, setPresets] = useState<ScopePreset[]>(() =>
     loadJson<ScopePreset[]>(KEYS.scopePresets, []),
   );
   const [presetName, setPresetName] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
+
+  const pos = useFloatingPosition(open, triggerRef, popRef, {
+    placement: "bottom-end",
+    gap: 6,
+  });
 
   function savePreset() {
     const name = presetName.trim();
@@ -75,8 +80,6 @@ export function ScopeControl() {
 
   useEffect(() => {
     if (!open) return;
-    if (triggerRef.current)
-      setPos(anchoredPopoverPos(triggerRef.current, 300, 360, { align: "right" }));
     function onDown(e: MouseEvent) {
       if (
         popRef.current?.contains(e.target as Node) ||
@@ -97,23 +100,35 @@ export function ScopeControl() {
   }, [open]);
 
   const selectStyle = {
-    fontSize: 11,
-    padding: "4px 6px",
+    fontSize: 11.5,
+    padding: "5px 8px",
     width: "100%",
+    marginTop: 3,
   } as const;
 
   return (
     <>
       <button
         ref={triggerRef}
+        type="button"
         className="btn btn-sm btn-outline"
         onClick={() => setOpen((o) => !o)}
         title="Restrict every analysis module to a slice of the corpus"
-        style={active ? { color: "var(--ac)", borderColor: "var(--ac)" } : undefined}
+        aria-expanded={open}
+        style={
+          active
+            ? {
+                color: "var(--ac)",
+                borderColor: "var(--ac)",
+                background: "var(--ac-soft)",
+              }
+            : undefined
+        }
       >
-        {active ? "◆" : "◇"} Scope
+        <Filter size={13} aria-hidden="true" />
+        <span>Scope</span>
         {active && (
-          <span style={{ marginLeft: 6, opacity: 0.85 }}>
+          <span style={{ opacity: 0.9, fontFamily: "var(--mono)", fontSize: 10.5 }}>
             {scopeSummary(scope)} · {scopedCount}
           </span>
         )}
@@ -122,17 +137,18 @@ export function ScopeControl() {
         createPortal(
           <div
             ref={popRef}
-            className="inline-annot-pop"
+            className="popover-surface"
             style={{
               position: "fixed",
               top: pos.top,
               left: pos.left,
-              right: "auto",
-              width: 300,
+              width: 312,
+              padding: 14,
               zIndex: 1000,
               display: "flex",
               flexDirection: "column",
-              gap: 8,
+              gap: 10,
+              visibility: pos.ready ? "visible" : "hidden",
             }}
           >
             <div
@@ -143,17 +159,17 @@ export function ScopeControl() {
               }}
             >
               <b style={{ fontSize: 13 }}>Corpus scope</b>
-              <span className="dim" style={{ fontSize: 11 }}>
+              <span className="dim mono" style={{ fontSize: 11 }}>
                 {active ? `${scopedCount} of ${totalInscriptions}` : "whole corpus"}
               </span>
             </div>
-            <p className="dim" style={{ fontSize: 11, margin: 0 }}>
-              Restricts every analysis module to inscriptions matching all the
+            <p className="dim" style={{ fontSize: 11.5, margin: 0, lineHeight: 1.5 }}>
+              Restricts every analysis module to inscriptions matching all
               selected filters.
             </p>
 
             {DIMENSIONS.map(({ key, label, optionsKey }) => (
-              <label key={key} style={{ fontSize: 11 }}>
+              <label key={key} style={{ fontSize: 11, display: "block" }}>
                 <span className="dim">{label}</span>
                 <select
                   className="select"
@@ -173,7 +189,7 @@ export function ScopeControl() {
               </label>
             ))}
 
-            <label style={{ fontSize: 11 }}>
+            <label style={{ fontSize: 11, display: "block" }}>
               <span className="dim">Collection</span>
               <select
                 className="select"
@@ -196,32 +212,35 @@ export function ScopeControl() {
               <div
                 style={{
                   borderTop: "1px solid var(--border)",
-                  paddingTop: 8,
+                  paddingTop: 10,
                   display: "flex",
                   flexDirection: "column",
                   gap: 6,
                 }}
               >
-                <span className="dim" style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.5 }}>
+                <span className="popover-heading" style={{ marginBottom: 0 }}>
                   Presets
                 </span>
                 {presets.map((p) => (
                   <div key={p.id} style={{ display: "flex", gap: 4, alignItems: "center" }}>
                     <button
+                      type="button"
                       className="btn btn-sm btn-outline"
-                      style={{ flex: 1, textAlign: "left" }}
+                      style={{ flex: 1, justifyContent: "flex-start" }}
                       title={scopeSummary(p.scope)}
                       onClick={() => setScope({ ...p.scope })}
                     >
                       {p.name}
                     </button>
                     <button
+                      type="button"
                       className="btn btn-sm btn-outline"
                       aria-label={`Delete preset ${p.name}`}
                       title="Delete preset"
                       onClick={() => deletePreset(p.id)}
+                      style={{ padding: "5px 7px" }}
                     >
-                      ✕
+                      <X size={12} aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -235,9 +254,10 @@ export function ScopeControl() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter") savePreset();
                       }}
-                      style={{ flex: 1, fontSize: 11, padding: "4px 6px" }}
+                      style={{ flex: 1, fontSize: 11, padding: "4px 8px" }}
                     />
                     <button
+                      type="button"
                       className="btn btn-sm btn-outline"
                       disabled={!presetName.trim()}
                       onClick={savePreset}
@@ -251,6 +271,7 @@ export function ScopeControl() {
 
             <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
               <button
+                type="button"
                 className="btn btn-sm btn-outline"
                 disabled={!active}
                 onClick={clearScope}
@@ -259,6 +280,7 @@ export function ScopeControl() {
                 Clear scope
               </button>
               <button
+                type="button"
                 className="btn btn-sm"
                 onClick={() => setOpen(false)}
                 style={{ flex: 1 }}

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, Quote } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
+import { useFloatingPosition } from "../lib/popover";
 import {
   buildInscriptionCitation,
   CITATION_STYLE_LABEL,
@@ -13,15 +16,33 @@ import {
 export function CiteButton({ id, site }: { id: string; site?: string }) {
   const toast = useWorkbench((s) => s.toast_show);
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const pos = useFloatingPosition(open, triggerRef, menuRef, {
+    placement: "bottom-end",
+    gap: 5,
+  });
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (
+        !triggerRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      )
+        setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   function copy(style: CitationStyle) {
@@ -38,45 +59,50 @@ export function CiteButton({ id, site }: { id: string; site?: string }) {
   }
 
   return (
-    <div ref={wrapRef} style={{ position: "relative" }}>
+    <>
       <button
+        ref={triggerRef}
+        type="button"
         className="btn btn-outline btn-sm"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
         title="Copy a citation for this inscription — GORILA as the edition, plus this page's permalink pinned to version and access date"
       >
-        Cite ▾
+        <Quote size={12} aria-hidden="true" />
+        <span>Cite</span>
+        <ChevronDown size={12} aria-hidden="true" />
       </button>
-      {open && (
-        <div
-          role="menu"
-          style={{
-            position: "absolute",
-            right: 0,
-            top: "calc(100% + 4px)",
-            zIndex: 30,
-            background: "var(--surface-0)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--r-sm)",
-            boxShadow: "0 8px 28px rgba(0,0,0,0.45)",
-            minWidth: 120,
-            padding: 4,
-          }}
-        >
-          {(Object.keys(CITATION_STYLE_LABEL) as CitationStyle[]).map((s) => (
-            <button
-              key={s}
-              role="menuitem"
-              className="btn btn-sm"
-              style={{ display: "block", width: "100%", textAlign: "left" }}
-              onClick={() => copy(s)}
-            >
-              {CITATION_STYLE_LABEL[s]}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            className="popover-surface"
+            style={{
+              position: "fixed",
+              top: pos.top,
+              left: pos.left,
+              zIndex: 1000,
+              minWidth: 148,
+              padding: 4,
+              visibility: pos.ready ? "visible" : "hidden",
+            }}
+          >
+            {(Object.keys(CITATION_STYLE_LABEL) as CitationStyle[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="menuitem"
+                className="menu-item"
+                onClick={() => copy(s)}
+              >
+                {CITATION_STYLE_LABEL[s]}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { MODULE_ALIASES, MODULE_GROUPS } from "../modules/registry";
 import { useWorkbench } from "../store/workbench";
 import { KEYS, loadJson, saveJson } from "../lib/persistence";
@@ -29,16 +30,27 @@ export function Sidebar() {
 
   return (
     <nav className="sidebar" aria-label="Modules">
-      <div style={{ padding: "8px 10px 4px" }}>
+      <div className="sidebar-search-wrap">
+        <Search size={13} className="sidebar-search-icon" aria-hidden="true" />
         <input
           type="search"
-          className="input"
+          className="sidebar-search"
           aria-label="Filter modules"
           placeholder="Filter modules…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          style={{ width: "100%", fontSize: 11, padding: "4px 8px" }}
         />
+        {filter && (
+          <button
+            type="button"
+            className="sidebar-clear"
+            onClick={() => setFilter("")}
+            aria-label="Clear module filter"
+            title="Clear filter"
+          >
+            <X size={12} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {MODULE_GROUPS.map((g) => {
         const items = needle
@@ -59,8 +71,17 @@ export function Sidebar() {
               aria-expanded={showItems}
               title={showItems ? `Collapse ${g.group}` : `Expand ${g.group}`}
             >
-              <span className="sidebar-chevron">{showItems ? "▾" : "▸"}</span>
-              {g.group}
+              <span className="sidebar-chevron" aria-hidden="true">
+                {showItems ? (
+                  <ChevronDown size={11} />
+                ) : (
+                  <ChevronRight size={11} />
+                )}
+              </span>
+              <span>{g.group}</span>
+              {!showItems && (
+                <span className="sidebar-count">{items.length}</span>
+              )}
             </button>
             {showItems &&
               items.map((m) => {

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
+import { Toaster, toast as sonnerToast } from "sonner";
 import { useWorkbench } from "../store/workbench";
 import { GORILA_CEFAEL_URL } from "../lib/citations";
 import { AboutCorpus } from "./AboutCorpus";
@@ -6,11 +8,17 @@ import { AboutCorpus } from "./AboutCorpus";
 export function FooterBar() {
   const toast = useWorkbench((s) => s.toast);
   const clear = useWorkbench((s) => s.toast_clear);
+  const theme = useWorkbench((s) => s.settings.theme ?? "dark");
   const [aboutOpen, setAboutOpen] = useState(false);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(clear, 2400);
+    if (toast.tone === "error") {
+      sonnerToast.error(toast.message, { duration: 3200 });
+    } else {
+      sonnerToast(toast.message, { duration: 2400 });
+    }
+    const t = setTimeout(clear, 2500);
     return () => clearTimeout(t);
   }, [toast, clear]);
 
@@ -44,17 +52,21 @@ export function FooterBar() {
             type="button"
             onClick={() => setAboutOpen(true)}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
               background: "none",
               border: 0,
               padding: 0,
               color: "var(--ac)",
               cursor: "pointer",
               font: "inherit",
-              textDecoration: "underline dotted",
+              verticalAlign: "middle",
             }}
             title="Corpus provenance, counts, and citations"
           >
-            ⓘ About
+            <Info size={12} aria-hidden="true" />
+            <span>About</span>
           </button>
         </span>
         <span className="footer-spacer" style={{ flex: 1 }} />
@@ -62,9 +74,15 @@ export function FooterBar() {
           Ctrl+K commands · Ctrl+/ search · Ctrl+Z undo · ? help · Esc close
         </span>
       </footer>
+      <Toaster
+        position="bottom-right"
+        theme={theme === "light" ? "light" : "dark"}
+        offset={{ bottom: 38, right: 16 }}
+        closeButton
+      />
       {toast && (
         <div
-          className={`toast${toast.tone === "error" ? " error" : ""}`}
+          className="sr-only"
           role={toast.tone === "error" ? "alert" : "status"}
           aria-live={toast.tone === "error" ? "assertive" : "polite"}
         >

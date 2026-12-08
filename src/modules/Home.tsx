@@ -1,199 +1,230 @@
+import { useMemo, type ReactNode } from "react";
+import {
+  ArrowRight,
+  BookMarked,
+  BookOpen,
+  Calculator,
+  Compass,
+  GraduationCap,
+  PenTool,
+  Sparkles,
+  Terminal,
+  Users,
+} from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import { TOOL_REPO } from "../lib/corpusExport";
 
-// The landing page — what the first-run popup used to say, as a place you
-// can come back to. Fresh installs open here; returning users keep
-// whatever module they were in. Everything actionable links onward.
-
+// The landing page — editorial studio overview with live corpus counts,
+// interactive entry cards, quick-start research probes, and a compact colophon.
 export default function Home() {
   const setActive = useWorkbench((s) => s.setActiveModule);
   const showInscription = useWorkbench((s) => s.showInscription);
+  const corpus = useWorkbench((s) => s.corpus);
+
+  const nWords = useMemo(() => {
+    let count = 0;
+    for (const w of corpus.wordIndex.keys()) {
+      if (w.includes("-")) count++;
+    }
+    return count;
+  }, [corpus.wordIndex]);
 
   return (
-    <div className="panel" style={{ maxWidth: 880 }}>
-      <h2>Linear A Research Workbench</h2>
-      <p
-        style={{
-          font: "15px/1.7 var(--serif)",
-          color: "var(--text-dim)",
-          marginBottom: 14,
-        }}
-      >
-        The published Linear A corpus is roughly 1,400–1,500 documents from
-        1800–1450 BCE; the upstream transcription splits these into 1,721
-        tagged entries (separately-numbered fragments, obverse/reverse
-        faces), which is what this workbench loads. You can read the{" "}
-        <em>sounds</em> via shared signs with Linear B, but the language
-        itself is undeciphered. This workbench gives you tools to explore,
-        hypothesize, annotate, and persist your work.
-      </p>
+    <div className="panel home-panel">
+      <section className="home-hero">
+        <div className="home-hero-top">
+          <div>
+            <div className="home-kicker">
+              Aegean Epigraphy Studio · c. 1800–1450 BCE
+            </div>
+            <h2>Linear A Research Workbench</h2>
+          </div>
+          <div
+            className="home-glyph-specimen"
+            aria-hidden="true"
+            title="KU-RO · A-SA-SA-RA-ME"
+          >
+            𐙂𐘁 · 𐘀𐘞𐘞𐘴𐘋
+          </div>
+        </div>
 
-      <div className="col2" style={{ marginBottom: 14 }}>
+        <p className="home-lead">
+          The published Linear A corpus is roughly 1,400–1,500 documents from
+          1800–1450 BCE; the upstream transcription splits these into 1,721
+          tagged entries (separately-numbered fragments, obverse/reverse faces),
+          which is what this workbench loads. You can read the <em>sounds</em>{" "}
+          via shared signs with Linear B, but the language itself is
+          undeciphered. This workbench gives you tools to explore, hypothesize,
+          annotate, and persist your work.
+        </p>
+
+        <div className="home-metrics">
+          <div className="home-metric">
+            <span className="home-metric-val">
+              {corpus.inscriptions.length.toLocaleString()}
+            </span>
+            <span className="home-metric-lbl">tagged entries</span>
+          </div>
+          <div className="home-metric">
+            <span className="home-metric-val">{nWords.toLocaleString()}</span>
+            <span className="home-metric-lbl">multi-sign words</span>
+          </div>
+          <div className="home-metric">
+            <span className="home-metric-val">{corpus.signs.length}</span>
+            <span className="home-metric-lbl">syllabic signs</span>
+          </div>
+          <div className="home-metric">
+            <span className="home-metric-val">{corpus.siteIndex.size}</span>
+            <span className="home-metric-lbl">archaeological sites</span>
+          </div>
+        </div>
+      </section>
+
+      <div className="home-bento">
         <HomeCard
+          icon={<Compass size={15} aria-hidden="true" />}
           title="34 focused workspaces (59 views)"
           text="Frequency, morphology & paradigms, co-occurrence (table + network graph), signs & graphotactics, accounting & metrology, chronology, geography, scribal analysis, full-text Younger commentary browse, and more — grouped in the left sidebar with related views tabbed together. See Methodology under Help for the formulas behind every analysis."
+          onClick={() => setActive("browse")}
         />
         <HomeCard
+          icon={<GraduationCap size={15} aria-hidden="true" />}
           title="Learn the script"
           text="New to Linear A? The Learn group walks through a tablet token by token (Guided Reader), drills the syllabary with flashcards (Sign Trainer), lets you balance a real account (Scribe School), and transliterates names into signs (Write in Linear A)."
+          onClick={() => setActive("reader")}
         />
         <HomeCard
+          icon={<BookMarked size={15} aria-hidden="true" />}
           title="Your research notebook"
           text="Attach proposed meanings, confidence levels, and notes to any word or inscription. Organize items into collections, save findings with their result tables, and compile everything into an offline HTML or Markdown report."
+          onClick={() => setActive("annot")}
         />
         <HomeCard
+          icon={<Terminal size={15} aria-hidden="true" />}
           title="Power tools & pyaegean"
           text="Compound query builder, side-by-side inscription comparison, sound-shift hypotheses with saved snapshots, cross-language alignment matrix, a static JSON API, and direct round-trips with pyaegean in Python and the CLI."
+          onClick={() => setActive("export")}
         />
       </div>
 
-      <div
-        className="card"
-        style={{ marginBottom: 14, fontSize: 13, color: "var(--text-dim)" }}
-      >
-        <b style={{ color: "var(--text)" }}>Try one right now:</b>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+      <section className="home-quickstart">
+        <div className="home-quickstart-head">Try one right now</div>
+        <div className="home-quickstart-row">
           <button
+            type="button"
             className="btn btn-outline btn-sm"
             onClick={() => {
               setActive("arith");
               showInscription("HT13");
             }}
           >
+            <Calculator size={13} aria-hidden="true" />
             Does this tablet&apos;s arithmetic balance?
           </button>
           <button
+            type="button"
             className="btn btn-outline btn-sm"
             onClick={() => setActive("reader")}
           >
+            <BookOpen size={13} aria-hidden="true" />
             Read your first tablet, guided
           </button>
           <button
+            type="button"
             className="btn btn-outline btn-sm"
             onClick={() => setActive("onomastics")}
           >
+            <Users size={13} aria-hidden="true" />
             Which words look like names?
           </button>
           <button
+            type="button"
             className="btn btn-outline btn-sm"
             onClick={() => setActive("scribes")}
           >
+            <PenTool size={13} aria-hidden="true" />
             Compare two scribes
           </button>
           <button
+            type="button"
             className="btn btn-outline btn-sm"
             onClick={() => setActive("constellation")}
           >
+            <Sparkles size={13} aria-hidden="true" />
             Explore corpus vocabulary CA
           </button>
         </div>
-      </div>
+      </section>
 
-      <div
-        className="card"
-        style={{ marginBottom: 14, fontSize: 12, color: "var(--text-dim)" }}
-      >
-        <b style={{ color: "var(--text)" }}>Keyboard shortcuts:</b> press{" "}
-        <kbd
-          style={{
-            font: "500 11px var(--mono)",
-            background: "var(--surface-2)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: 3,
-            padding: "1px 6px",
-          }}
-        >
-          ?
-        </kbd>{" "}
-        any time for How to Use,{" "}
-        <kbd
-          style={{
-            font: "500 11px var(--mono)",
-            background: "var(--surface-2)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: 3,
-            padding: "1px 6px",
-          }}
-        >
-          Ctrl+K
-        </kbd>{" "}
-        for the command palette.{" "}
-        <button
-          className="btn btn-outline btn-sm"
-          style={{ marginLeft: 8 }}
-          onClick={() => setActive("help")}
-        >
-          Open How to Use →
-        </button>
-      </div>
-
-      <div
-        className="card"
-        style={{ marginBottom: 14, fontSize: 12, color: "var(--text-dim)" }}
-      >
-        <b style={{ color: "var(--text)" }}>Offline &amp; self-hosting:</b>{" "}
-        Run the workbench locally via <code>aegean workbench</code> or host your
-        own copy from{" "}
-        <a href={TOOL_REPO} target="_blank" rel="noopener noreferrer">
-          github.com/ryanpavlicek/linearaworkbench
-        </a>
-        .
-      </div>
-
-      <div
-        style={{
-          padding: "10px 12px",
-          background: "var(--ac-soft)",
-          border: "1px solid #5b9eff40",
-          borderRadius: 6,
-          font: "12px/1.6 var(--serif)",
-          color: "var(--text-dim)",
-        }}
-      >
-        <b style={{ color: "var(--ac)", fontFamily: "var(--sans)" }}>
-          Corpus credit:
-        </b>{" "}
-        Inscription data is sourced from{" "}
-        <a
-          href="https://github.com/mwenge/lineara.xyz"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          mwenge/lineara.xyz
-        </a>
-        , transcribed from the <b>GORILA</b> volumes by Godart &amp; Olivier.
-        For an image-first tablet browser, see{" "}
-        <a href="https://lineara.xyz" target="_blank" rel="noopener noreferrer">
-          lineara.xyz
-        </a>
-        .
-      </div>
+      <footer className="home-colophon">
+        <div>
+          <h4>Shortcuts &amp; Local Mode</h4>
+          <p style={{ marginBottom: 8 }}>
+            Press <kbd className="kbd">?</kbd> any time for How to Use or{" "}
+            <kbd className="kbd">Ctrl+K</kbd> for the command palette.{" "}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => setActive("help")}
+            >
+              Open How to Use
+            </button>
+          </p>
+          <p>
+            Run locally via <code>aegean workbench</code> or self-host from{" "}
+            <a href={TOOL_REPO} target="_blank" rel="noopener noreferrer">
+              github.com/ryanpavlicek/linearaworkbench
+            </a>
+            .
+          </p>
+        </div>
+        <div>
+          <h4>Corpus Credit</h4>
+          <p>
+            Inscription data is sourced from{" "}
+            <a
+              href="https://github.com/mwenge/lineara.xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              mwenge/lineara.xyz
+            </a>
+            , transcribed from the <b>GORILA</b> volumes by Godart &amp;
+            Olivier. For an image-first tablet browser, see{" "}
+            <a
+              href="https://lineara.xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              lineara.xyz
+            </a>
+            .
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }
 
-function HomeCard({ title, text }: { title: string; text: string }) {
+function HomeCard({
+  icon,
+  title,
+  text,
+  onClick,
+}: {
+  icon: ReactNode;
+  title: string;
+  text: string;
+  onClick: () => void;
+}) {
   return (
-    <div
-      style={{
-        background: "var(--surface-1)",
-        border: "1px solid var(--border)",
-        borderRadius: 6,
-        padding: 12,
-      }}
-    >
-      <div
-        style={{
-          font: "600 12px var(--sans)",
-          color: "var(--ac)",
-          marginBottom: 4,
-        }}
-      >
-        {title}
+    <button type="button" className="home-bento-card" onClick={onClick}>
+      <div className="home-bento-head">
+        <span className="home-bento-icon">{icon}</span>
+        <span className="home-bento-title">{title}</span>
+        <ArrowRight size={14} className="home-bento-arrow" aria-hidden="true" />
       </div>
-      <div style={{ font: "12px/1.6 var(--serif)", color: "var(--text-dim)" }}>
-        {text}
-      </div>
-    </div>
+      <div className="home-bento-text">{text}</div>
+    </button>
   );
 }

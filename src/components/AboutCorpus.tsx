@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { GORILA_CEFAEL_URL } from "../lib/citations";
@@ -58,12 +59,13 @@ export function AboutCorpus({
             </div>
           </div>
           <button
+            type="button"
             className="modal-close"
             onClick={onClose}
             aria-label="Close"
             title="Close (Esc)"
           >
-            ✕
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
         <div className="modal-body">
