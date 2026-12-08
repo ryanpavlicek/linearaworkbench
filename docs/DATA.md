@@ -32,6 +32,20 @@ stays faithful to upstream and the parity checksum holds, but its find-spot is
 flagged `contested` in `src/data/siteCoords.ts` and rendered **⚠ disputed** on
 the Findspot Map, so it is never presented as a genuine provenance.
 
+### Documented errata (AB21 / AB22 sheep vs. goat)
+
+The pinned upstream `mwenge/lineara.xyz` snapshot inverts AB21 (`OVIS`, sheep:
+`U+1060F`–`U+10611`) and AB22 (`CAP`, goat: `U+10612`–`U+10614`) in 16
+documents (reported as divergence D4 by C. Tsirkas, 2026, and corroborated
+against SigLA, John Younger's edition, and GORILA plates). `scripts/build-corpus.mjs`
+corrects all 16 records across `words`, `lines`, `translations`, `glyphs`, and
+`transcription`: `HT132`, `HT136a`, `HT20`, `HT38`, `HT64`, `KH6`, `KN28a`,
+`KNWc29`, `ZA9`, `ZA22`, `ZA26a`, `ZA26b`, `PH(?)31a` (single inverted
+`*22F` entry), `PH(?)31b` (single inverted `*22M` entry after `A-MI-DA-O` on
+line b.5, matching `glyphs`/`transcription`/SigLA `PH 31b`/Younger), plus
+roundels `HTWc3024` (`OVISf`) and `KHWc2063` (`OVIS`). The identical corrected
+corpus and `paritySha256` ship in `pyaegean`.
+
 ## Release assets (immutable)
 
 pyaegean pins each asset's **URL and sha256**, so a published asset is never

@@ -97,6 +97,92 @@ function* syllabicGlyphs(parsed) {
 
 // ───────────────────────── Pass 1: inscriptions ─────────────────────────
 
+// Known errata (Tsirkas 2026 divergence D4, corroborated by SigLA, Younger's
+// edition, and GORILA plates): upstream mwenge/lineara.xyz swaps AB21 (OVIS,
+// sheep: U+1060F..U+10611) and AB22 (CAP, goat: U+10612..U+10614) in 16
+// documents. Several records already carry the right codepoint in
+// `transcription` while `words`/`translations`/`glyphs` carry the inverted
+// one, and PH(?)31a/b mix genuine and inverted livestock entries. Using
+// directional wrong->right rules keeps every layer (`words`, `lines`,
+// `translations`, `glyphs`, `transcription`) consistent and idempotent.
+const CAP_TO_OVIS_F = {
+  words: { "*22F": "*21F" },
+  translations: { "she-goat": "ewe" },
+  glyphs: { "\u{10613}": "\u{10610}" },
+};
+const CAP_TO_OVIS_FM = {
+  words: { "*22F": "*21F", "*22M": "*21M" },
+  translations: { "she-goat": "ewe", "he-goat": "ram" },
+  glyphs: { "\u{10613}": "\u{10610}", "\u{10614}": "\u{10611}" },
+};
+const CAP_TO_OVIS_BARE = {
+  words: { CAP: "QI" },
+  translations: { goat: "sheep" },
+  glyphs: { "\u{10612}": "\u{1060F}" },
+};
+const OVIS_TO_CAP_M = {
+  words: { "*21M": "*22M" },
+  translations: { ram: "he-goat" },
+  glyphs: { "\u{10611}": "\u{10614}" },
+};
+
+const AB21_AB22_RULES = {
+  HT132: CAP_TO_OVIS_F,
+  HT136a: CAP_TO_OVIS_F,
+  HT20: OVIS_TO_CAP_M,
+  HT38: CAP_TO_OVIS_BARE,
+  HT64: OVIS_TO_CAP_M,
+  KH6: OVIS_TO_CAP_M,
+  KN28a: CAP_TO_OVIS_F,
+  KNWc29: OVIS_TO_CAP_M,
+  ZA9: CAP_TO_OVIS_F,
+  ZA22: CAP_TO_OVIS_FM,
+  ZA26a: CAP_TO_OVIS_F,
+  ZA26b: CAP_TO_OVIS_F,
+  "PH(?)31a": CAP_TO_OVIS_F,
+  HTWc3024: CAP_TO_OVIS_F,
+  KHWc2063: CAP_TO_OVIS_BARE,
+};
+
+function replaceGlyphs(str, map) {
+  let out = str;
+  for (const [from, to] of Object.entries(map)) {
+    out = out.split(from).join(to);
+  }
+  return out;
+}
+
+function applyAB21AB22Corrections(ins) {
+  if (ins.id === "PH(?)31b") {
+    // Only the final A-MI-DA-O entry on line b.5 is inverted in words/lines/
+    // translations (*22M / he-goat); glyphs, transcription, SigLA (PH 31b),
+    // and Younger all agree on AB021M (OVISm, ram). The earlier CAPm/CAPf
+    // entries on PH(?)31b are genuine goats and stay untouched.
+    for (let i = 1; i < ins.words.length; i++) {
+      if (ins.words[i - 1] === "A-MI-DA-O" && ins.words[i] === "*22M") {
+        ins.words[i] = "*21M";
+        if (ins.translations[i] === "he-goat") ins.translations[i] = "ram";
+      }
+    }
+    for (const line of ins.lines) {
+      for (let i = 1; i < line.length; i++) {
+        if (line[i - 1] === "A-MI-DA-O" && line[i] === "*22M") {
+          line[i] = "*21M";
+        }
+      }
+    }
+    return ins;
+  }
+  const rule = AB21_AB22_RULES[ins.id];
+  if (!rule) return ins;
+  ins.words = ins.words.map((w) => rule.words[w] ?? w);
+  ins.lines = ins.lines.map((ln) => ln.map((w) => rule.words[w] ?? w));
+  ins.translations = ins.translations.map((t) => rule.translations[t] ?? t);
+  ins.glyphs = replaceGlyphs(ins.glyphs, rule.glyphs);
+  ins.transcription = replaceGlyphs(ins.transcription, rule.glyphs);
+  return ins;
+}
+
 const inscriptions = [];
 for (const [id, data] of map) {
   const translit = (data.transliteratedWords || data.words || [])
@@ -140,24 +226,26 @@ for (const [id, data] of map) {
   const filterImages = (arr) =>
     (arr || []).filter((p) => p && !MISSING_UPSTREAM_IMAGES.has(p));
 
-  inscriptions.push({
-    id,
-    site: data.site || "",
-    support: data.support || "",
-    scribe: data.scribe || "",
-    findspot: data.findspot || "",
-    context: data.context || "",
-    name: data.name || "",
-    words: translit,
-    translations: translated,
-    lines,
-    glyphs: data.parsedInscription || "",
-    transcription: data.transcription || "",
-    facsimileImages: filterImages(data.facsimileImages),
-    images: filterImages(data.images),
-    imageRights: data.imageRights || "",
-    imageRightsURL: data.imageRightsURL || "",
-  });
+  inscriptions.push(
+    applyAB21AB22Corrections({
+      id,
+      site: data.site || "",
+      support: data.support || "",
+      scribe: data.scribe || "",
+      findspot: data.findspot || "",
+      context: data.context || "",
+      name: data.name || "",
+      words: translit,
+      translations: translated,
+      lines,
+      glyphs: data.parsedInscription || "",
+      transcription: data.transcription || "",
+      facsimileImages: filterImages(data.facsimileImages),
+      images: filterImages(data.images),
+      imageRights: data.imageRights || "",
+      imageRightsURL: data.imageRightsURL || "",
+    }),
+  );
 }
 
 // ───────────────────────── Pass 2: derive sign → glyph mapping ─────────
