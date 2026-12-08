@@ -976,6 +976,10 @@ tbody tr:last-child td {
 .commentary-panel img {
   max-width: 100%;
   height: auto;
+  background: #f4f1ea;
+  border-radius: 3px;
+  padding: 2px;
+  vertical-align: middle;
 }
 
 /* ============================================================

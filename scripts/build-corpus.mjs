@@ -130,6 +130,16 @@ for (const [id, data] of map) {
     if (current.length) lines.push(current);
   }
 
+  // Upstream corpus metadata lists two facsimile files that do not exist in
+  // mwenge/lineara.xyz (404 even on lineara.xyz itself). Strip them so the UI
+  // never advertises a dead facsimile button (HTW231c still keeps its photo).
+  const MISSING_UPSTREAM_IMAGES = new Set([
+    "images/HTW231c-Facsimile.jpg",
+    "images/KNsceau-Facsimile.jpg",
+  ]);
+  const filterImages = (arr) =>
+    (arr || []).filter((p) => p && !MISSING_UPSTREAM_IMAGES.has(p));
+
   inscriptions.push({
     id,
     site: data.site || "",
@@ -143,8 +153,8 @@ for (const [id, data] of map) {
     lines,
     glyphs: data.parsedInscription || "",
     transcription: data.transcription || "",
-    facsimileImages: data.facsimileImages || [],
-    images: data.images || [],
+    facsimileImages: filterImages(data.facsimileImages),
+    images: filterImages(data.images),
     imageRights: data.imageRights || "",
     imageRightsURL: data.imageRightsURL || "",
   });

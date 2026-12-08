@@ -495,6 +495,7 @@ function InscriptionDetailBody({ id }: { id: string }) {
   const [showImage, setShowImage] = useState<"facsimile" | "photo" | null>(
     null,
   );
+  const [failedImgSrc, setFailedImgSrc] = useState<string | null>(null);
   const [showGlosses, setShowGlosses] = useState(false);
 
   if (!ins) return null;
@@ -777,20 +778,49 @@ function InscriptionDetailBody({ id }: { id: string }) {
                 </span>
               )}
             </div>
-            {showImage && (
-              <img
-                src={imageUrl(showImage === "facsimile" ? facsimile : photo!)}
-                alt={`${ins.id} ${showImage}`}
-                style={{
-                  width: "100%",
-                  maxHeight: 480,
-                  objectFit: "contain",
-                  borderRadius: 6,
-                  background: "var(--surface-2)",
-                  border: "1px solid var(--border)",
-                }}
-              />
-            )}
+            {showImage &&
+              (() => {
+                const target = showImage === "facsimile" ? facsimile : photo;
+                if (!target) return null;
+                const src = imageUrl(target);
+                if (failedImgSrc === src) {
+                  return (
+                    <div
+                      className="dim"
+                      style={{
+                        padding: "16px 12px",
+                        fontSize: 12,
+                        fontStyle: "italic",
+                        textAlign: "center",
+                        borderRadius: 6,
+                        background: "var(--surface-2)",
+                        border: "1px dashed var(--border)",
+                      }}
+                    >
+                      {showImage === "facsimile" ? "Facsimile" : "Photograph"}{" "}
+                      image unavailable.
+                    </div>
+                  );
+                }
+                return (
+                  <img
+                    src={src}
+                    alt={`${ins.id} ${showImage}`}
+                    onError={() => setFailedImgSrc(src)}
+                    style={{
+                      width: "100%",
+                      maxHeight: 480,
+                      objectFit: "contain",
+                      borderRadius: 6,
+                      background:
+                        showImage === "facsimile"
+                          ? "#f4f1ea"
+                          : "var(--surface-2)",
+                      border: "1px solid var(--border)",
+                    }}
+                  />
+                );
+              })()}
           </div>
         )}
 

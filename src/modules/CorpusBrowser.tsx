@@ -1171,47 +1171,93 @@ function BrowsePreviewPane({
         </div>
       )}
 
-      {/* Facsimile thumbnail — small, click-through to full modal */}
-      {hasFacsimile && (
-        <div>
-          <div
-            style={{
-              font: "600 10px var(--sans)",
-              color: "var(--text-dim)",
-              textTransform: "uppercase",
-              letterSpacing: 0.6,
-              marginBottom: 4,
-            }}
-          >
-            Facsimile
-          </div>
-          <button
-            onClick={onOpenFull}
-            title="Open full detail to see this image at full size"
+      {/* Plate thumbnail — facsimile preferred, photo fallback, click-through to full modal */}
+      {(hasFacsimile || hasPhoto) && (
+        <PreviewThumb
+          src={upstreamAsset(
+            hasFacsimile ? ins.facsimileImages[0] : ins.images[0],
+          )}
+          label={hasFacsimile ? "Facsimile" : "Photograph"}
+          alt={`${ins.id} ${hasFacsimile ? "facsimile" : "photograph"}`}
+          bg={hasFacsimile ? "#f4f1ea" : "var(--surface-1)"}
+          onOpenFull={onOpenFull}
+        />
+      )}
+    </div>
+  );
+}
+
+function PreviewThumb({
+  src,
+  label,
+  alt,
+  bg,
+  onOpenFull,
+}: {
+  src: string;
+  label: string;
+  alt: string;
+  bg: string;
+  onOpenFull: () => void;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === src;
+  return (
+    <div>
+      <div
+        style={{
+          font: "600 10px var(--sans)",
+          color: "var(--text-dim)",
+          textTransform: "uppercase",
+          letterSpacing: 0.6,
+          marginBottom: 4,
+        }}
+      >
+        {label}
+      </div>
+      {failed ? (
+        <div
+          className="dim"
+          style={{
+            padding: "12px 10px",
+            fontSize: 11,
+            fontStyle: "italic",
+            textAlign: "center",
+            background: "var(--surface-1)",
+            border: "1px dashed var(--border)",
+            borderRadius: 4,
+          }}
+        >
+          {label} image unavailable.
+        </div>
+      ) : (
+        <button
+          onClick={onOpenFull}
+          title="Open full detail to see this image at full size"
+          style={{
+            display: "block",
+            width: "100%",
+            padding: 4,
+            background: bg,
+            border: "1px solid var(--border)",
+            borderRadius: 4,
+            cursor: "pointer",
+          }}
+        >
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            onError={() => setFailedSrc(src)}
             style={{
               display: "block",
               width: "100%",
-              padding: 4,
-              background: "#f4f1ea",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              cursor: "pointer",
+              maxHeight: 220,
+              objectFit: "contain",
+              margin: "0 auto",
             }}
-          >
-            <img
-              src={upstreamAsset(ins.facsimileImages[0])}
-              alt={`${ins.id} facsimile`}
-              loading="lazy"
-              style={{
-                display: "block",
-                width: "100%",
-                maxHeight: 220,
-                objectFit: "contain",
-                margin: "0 auto",
-              }}
-            />
-          </button>
-        </div>
+          />
+        </button>
       )}
     </div>
   );

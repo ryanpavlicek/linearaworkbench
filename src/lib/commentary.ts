@@ -6,7 +6,13 @@
 // the same sanitization pass and the same canonical academia.edu pointer.
 // Anything that ought to behave identically across both surfaces lives here.
 
-import { COMMENTARY_BASE } from "./helpers";
+import {
+  canonicalCommentaryId,
+  COMMENTARY_BASE,
+  COMMENTARY_ID_ALIASES,
+  encodeUrlPathSegment,
+  sanitizeLocalMirrorPath,
+} from "./helpers";
 import { sanitizeHtmlFragment } from "./sanitizeHtml";
 
 export const YOUNGER_ACADEMIA_URL =
@@ -19,12 +25,60 @@ export const COMMENTARY_INDEX_URL = (() => {
   return `${base}/corpus/commentary-index.json`;
 })();
 
+/** Rewrite relative inline image paths inside Younger's commentary HTML
+ *  (e.g. `./commentary/images/A402_VAS.jpg`) so they resolve under
+ *  `${COMMENTARY_BASE}/images/` regardless of base path or host. */
+function rewriteCommentaryImageUrls(sanitizedHtml: string): string {
+  if (typeof document === "undefined" || !sanitizedHtml.includes("<img")) {
+    return sanitizedHtml;
+  }
+  const tpl = document.createElement("template");
+  tpl.innerHTML = sanitizedHtml;
+  const imgs = tpl.content.querySelectorAll("img");
+  for (const img of imgs) {
+    const raw = img.getAttribute("src")?.trim() ?? "";
+    const m = raw.match(/^(?:\.\/)?(?:commentary\/)?images\/(.+)$/i);
+    if (m) {
+      const encoded = m[1].split("/").map(encodeUrlPathSegment).join("/");
+      img.setAttribute("src", `${COMMENTARY_BASE}/images/${encoded}`);
+    }
+    if (!img.hasAttribute("loading")) {
+      img.setAttribute("loading", "lazy");
+    }
+  }
+  return tpl.innerHTML;
+}
+
 /** Belt-and-suspenders sanitizer for the bundled commentary HTML. The source
  *  files are our own vetted mirror so this is defense-in-depth, not the
  *  primary trust boundary. Strips scripts, styles, event handlers, and the
- *  outer <html>/<body> wrappers via the DOM (see sanitizeHtmlFragment). */
+ *  outer <html>/<body> wrappers via the DOM (see sanitizeHtmlFragment), then
+ *  rewrites relative commentary image paths to `${COMMENTARY_BASE}/images/`. */
 export function sanitizeCommentaryHtml(html: string): string {
-  return sanitizeHtmlFragment(html);
+  return rewriteCommentaryImageUrls(sanitizeHtmlFragment(html));
+}
+
+/** Build a lookup from bundled commentary doc IDs (including Windows-safe
+ *  sanitized filenames such as `APZa_3_` -> `APZa<3>`, `CR(_)Zf1` ->
+ *  `CR(?)Zf1`, `HT(_)Wc3022` -> `HTWc3022(?)`) to a matching corpus
+ *  inscription ID. */
+export function buildCommentaryInscriptionMap(
+  inscriptionIds: Iterable<string>,
+): Map<string, string> {
+  const byDocId = new Map<string, string>();
+  for (const id of inscriptionIds) {
+    // Exact id always wins over derived canonical aliases.
+    byDocId.set(id, id);
+  }
+  for (const id of inscriptionIds) {
+    const canonical = canonicalCommentaryId(id);
+    const aliased = COMMENTARY_ID_ALIASES[canonical] ?? canonical;
+    const sanitized = sanitizeLocalMirrorPath(aliased);
+    if (!byDocId.has(canonical)) byDocId.set(canonical, id);
+    if (!byDocId.has(aliased)) byDocId.set(aliased, id);
+    if (!byDocId.has(sanitized)) byDocId.set(sanitized, id);
+  }
+  return byDocId;
 }
 
 /** Fetch the raw HTML of a commentary file by its bundled filename
@@ -36,7 +90,7 @@ export async function fetchCommentaryFile(
   filename: string,
 ): Promise<string | null> {
   try {
-    const r = await fetch(`${COMMENTARY_BASE}/${encodeURIComponent(filename)}`);
+    const r = await fetch(`${COMMENTARY_BASE}/${encodeUrlPathSegment(filename)}`);
     if (!r.ok) return null;
     return sanitizeCommentaryHtml(await r.text());
   } catch {

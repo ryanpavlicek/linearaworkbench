@@ -34,6 +34,7 @@ export default function PlateWorkbench() {
     return 0;
   });
   const [imgIdx, setImgIdx] = useState(0);
+  const [failedImgSrc, setFailedImgSrc] = useState<string | null>(null);
 
   // Clamp idx when the Scope narrows the imaged set out from under it —
   // otherwise a stale high index points past the end and the component
@@ -148,18 +149,43 @@ export default function PlateWorkbench() {
         <div className="card" style={{ textAlign: "center" }}>
           {images.length > 0 ? (
             <>
-              <img
-                key={images[imgIdx]}
-                src={upstreamAsset(images[imgIdx])}
-                alt={`${ins.id} — ${imgIdx < ins.facsimileImages.length ? "facsimile drawing" : "photograph"}`}
-                style={{
-                  maxWidth: "100%",
-                  maxHeight: 560,
-                  objectFit: "contain",
-                  background: "var(--surface-1)",
-                  borderRadius: 4,
-                }}
-              />
+              {(() => {
+                const src = upstreamAsset(images[imgIdx]);
+                const isFacsimile = imgIdx < ins.facsimileImages.length;
+                if (failedImgSrc === src) {
+                  return (
+                    <div
+                      className="dim"
+                      style={{
+                        padding: "32px 16px",
+                        fontSize: 12,
+                        fontStyle: "italic",
+                        background: "var(--surface-1)",
+                        border: "1px dashed var(--border)",
+                        borderRadius: 4,
+                      }}
+                    >
+                      {isFacsimile ? "Facsimile drawing" : "Photograph"} image
+                      unavailable.
+                    </div>
+                  );
+                }
+                return (
+                  <img
+                    key={images[imgIdx]}
+                    src={src}
+                    alt={`${ins.id} — ${isFacsimile ? "facsimile drawing" : "photograph"}`}
+                    onError={() => setFailedImgSrc(src)}
+                    style={{
+                      maxWidth: "100%",
+                      maxHeight: 560,
+                      objectFit: "contain",
+                      background: isFacsimile ? "#f4f1ea" : "var(--surface-1)",
+                      borderRadius: 4,
+                    }}
+                  />
+                );
+              })()}
               {images.length > 1 && (
                 <div
                   style={{

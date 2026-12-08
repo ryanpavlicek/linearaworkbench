@@ -14,6 +14,7 @@
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -33,14 +34,27 @@ const UPSTREAM_RAW = `https://raw.githubusercontent.com/${UPSTREAM_REPO}/${UPSTR
 const COMMENTARY_HOST = "https://lineara.xyz/commentary";
 const CONCURRENCY = 12;
 
+// Mirrors src/lib/helpers.ts sanitizeLocalMirrorPath so Windows checkouts and
+// static URLs never choke on <, >, ? characters.
+function sanitizeLocalMirrorPath(p) {
+  return p.replace(/[<>?]/g, "_");
+}
+
+function encodeUrlPath(p) {
+  return p
+    .replace(/^\/+/, "")
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+}
+
 // Mirrors src/lib/helpers.ts canonicalCommentaryId — upstream commentary
 // is keyed by parent tablet, not per-fragment inscription.
 function canonicalCommentaryId(id) {
   return id
     .replace(/\.?(?:fr|tab)\.\d+$/i, "")
     .replace(/\.?bis$/i, "")
-    .replace(/(\d)[a-z]$/, "$1")
-    .replace(/\?$/, "");
+    .replace(/(\d)[a-z]$/, "$1");
 }
 
 if (!existsSync(corpusPath)) {
@@ -62,12 +76,13 @@ const commentarySet = new Set();
 for (const ins of corpus) {
   // Commentary — one HTML per parent tablet (sides/fragments share)
   const canonicalId = canonicalCommentaryId(ins.id);
-  if (!commentarySet.has(canonicalId)) {
-    commentarySet.add(canonicalId);
+  const localId = sanitizeLocalMirrorPath(canonicalId);
+  if (!commentarySet.has(localId)) {
+    commentarySet.add(localId);
     jobs.push({
       url: `${COMMENTARY_HOST}/${encodeURIComponent(canonicalId)}.html`,
-      dest: join(outRoot, "commentary", `${canonicalId}.html`),
-      label: `commentary/${canonicalId}`,
+      dest: join(outRoot, "commentary", `${localId}.html`),
+      label: `commentary/${localId}`,
     });
   }
   // Images
@@ -76,8 +91,8 @@ for (const ins of corpus) {
     if (imageSet.has(path)) continue;
     imageSet.add(path);
     jobs.push({
-      url: `${UPSTREAM_RAW}/${path.replace(/^\/+/, "")}`,
-      dest: join(outRoot, path),
+      url: `${UPSTREAM_RAW}/${encodeUrlPath(path)}`,
+      dest: join(outRoot, sanitizeLocalMirrorPath(path)),
       label: path,
     });
   }
@@ -87,8 +102,8 @@ for (const ins of corpus) {
     if (cleaned && !paperSet.has(cleaned)) {
       paperSet.add(cleaned);
       jobs.push({
-        url: `${UPSTREAM_RAW}/${cleaned.replace(/^\/+/, "")}`,
-        dest: join(outRoot, cleaned),
+        url: `${UPSTREAM_RAW}/${encodeUrlPath(cleaned)}`,
+        dest: join(outRoot, sanitizeLocalMirrorPath(cleaned)),
         label: cleaned,
       });
     }
@@ -136,25 +151,54 @@ async function fetchOne(job) {
   }
 }
 
-async function worker(queue) {
-  while (queue.length) {
-    const job = queue.shift();
-    if (!job) return;
-    await fetchOne(job);
-    const total = jobs.length;
-    const done = completed + skipped + failed;
-    if (done % 25 === 0 || done === total) {
-      process.stdout.write(
-        `\r  ${done}/${total}  · ${completed} fetched · ${skipped} skipped · ${failed} failed   `,
-      );
+async function runQueue(list) {
+  const queue = [...list];
+  const total = list.length;
+  let processed = 0;
+  async function worker() {
+    while (queue.length) {
+      const job = queue.shift();
+      if (!job) return;
+      await fetchOne(job);
+      processed++;
+      if (processed % 25 === 0 || processed === total) {
+        process.stdout.write(
+          `\r  ${processed}/${total}  · ${completed} fetched · ${skipped} skipped · ${failed} failed   `,
+        );
+      }
     }
   }
+  await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+  process.stdout.write("\n");
 }
 
-const queue = [...jobs];
-const workers = Array.from({ length: CONCURRENCY }, () => worker(queue));
-await Promise.all(workers);
-process.stdout.write("\n");
+await runQueue(jobs);
+
+// ─── Pass 2: Inline images referenced by bundled commentary HTML ──────
+const commentaryDir = join(outRoot, "commentary");
+if (existsSync(commentaryDir)) {
+  const commImgs = new Set();
+  for (const f of readdirSync(commentaryDir)) {
+    if (!f.endsWith(".html")) continue;
+    const html = readFileSync(join(commentaryDir, f), "utf8");
+    for (const m of html.matchAll(
+      /\bsrc\s*=\s*["'](?:\.\/)?(?:commentary\/)?images\/([^"']+)["']/gi,
+    )) {
+      commImgs.add(m[1]);
+    }
+  }
+  const commImgJobs = [...commImgs].sort().map((name) => ({
+    url: `${UPSTREAM_RAW}/commentary/images/${encodeUrlPath(name)}`,
+    dest: join(commentaryDir, "images", sanitizeLocalMirrorPath(name)),
+    label: `commentary/images/${name}`,
+  }));
+  if (commImgJobs.length) {
+    console.log(
+      `Scanning commentary HTML: ${commImgJobs.length} inline commentary images`,
+    );
+    await runQueue(commImgJobs);
+  }
+}
 
 console.log(
   `\nDone. ${completed} fetched · ${skipped} already present · ${failed} failed`,

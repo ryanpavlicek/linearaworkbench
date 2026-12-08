@@ -77,6 +77,16 @@ describe("external link builders", () => {
     expect(url).toContain("HT6.html");
   });
 
+  it("commentaryUrl resolves Windows-sanitized mirror filenames for <, >, ? IDs", () => {
+    expect(commentaryUrl("APZa<3>")).toMatch(/\/commentary\/APZa_3_\.html$/);
+    expect(commentaryUrl("CR(?)Zf1")).toMatch(/\/commentary\/CR\(_\)Zf1\.html$/);
+    expect(commentaryUrl("PKZb?")).toMatch(/\/commentary\/PKZb_\.html$/);
+    expect(commentaryUrl("PH(?)31a")).toMatch(/\/commentary\/PH\(_\)31\.html$/);
+    expect(commentaryUrl("HTWc3022(?)")).toMatch(
+      /\/commentary\/HT\(_\)Wc3022\.html$/,
+    );
+  });
+
   it("siglaUrl encodes the spaced document id", () => {
     expect(siglaUrl("HT1")).toBe("https://sigla.phis.me/document/HT%201/");
   });
@@ -88,8 +98,20 @@ describe("external link builders", () => {
     expect(siglaSignListUrl("*301")).toContain("A301");
   });
 
-  it("upstreamAsset resolves relative paths and passes through absolute URLs", () => {
+  it("upstreamAsset resolves relative paths, sanitizes local mirror names, preserves fragments, and passes through absolute URLs", () => {
     expect(upstreamAsset("images/HT1.jpg")).toContain("/upstream/images/HT1.jpg");
+    expect(upstreamAsset("images/APZa<3>-Facsimile.jpg")).toContain(
+      "/upstream/images/APZa_3_-Facsimile.jpg",
+    );
+    expect(upstreamAsset("images/PKZb?-Facsimile.jpg")).toContain(
+      "/upstream/images/PKZb_-Facsimile.jpg",
+    );
+    expect(upstreamAsset("images/HT42+59-Facsimile.jpg")).toContain(
+      "/upstream/images/HT42+59-Facsimile.jpg",
+    );
+    expect(upstreamAsset("papers/GORILA-Vol1.pdf#page=38")).toMatch(
+      /\/upstream\/papers\/GORILA-Vol1\.pdf#page=38$/,
+    );
     expect(upstreamAsset("https://example.com/x.jpg")).toBe(
       "https://example.com/x.jpg",
     );

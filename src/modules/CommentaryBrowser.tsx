@@ -3,13 +3,18 @@ import { createPortal } from "react-dom";
 import { useScopedCorpus } from "../store/scope";
 import { useWorkbench } from "../store/workbench";
 import {
+  buildCommentaryInscriptionMap,
   fetchCommentaryFile,
   loadCommentaryIndex,
   YOUNGER_ACADEMIA_URL,
   type CommentaryDoc,
   type CommentaryIndex,
 } from "../lib/commentary";
-import { upstreamAsset } from "../lib/helpers";
+import {
+  COMMENTARY_BASE,
+  encodeUrlPathSegment,
+  upstreamAsset,
+} from "../lib/helpers";
 import { highlightHtml, linkifyTabletRefs } from "../lib/highlight";
 import { SaveFindingButton } from "../components/SaveFindingButton";
 import {
@@ -50,10 +55,13 @@ const TEXT_CACHE = new Map<string, string | null>();
 
 export default function CommentaryBrowser() {
   const { wordIndex } = useScopedCorpus();
-  const inscriptionIds = useMemo(() => {
+  const { inscriptionIds, docToInscriptionId } = useMemo(() => {
     const ids = new Set<string>();
     for (const id of useWorkbench.getState().corpus.byId.keys()) ids.add(id);
-    return ids;
+    return {
+      inscriptionIds: ids,
+      docToInscriptionId: buildCommentaryInscriptionMap(ids),
+    };
   }, []);
   const showInscription = useWorkbench((s) => s.showInscription);
 
@@ -177,22 +185,17 @@ export default function CommentaryBrowser() {
 
   // Does the selected commentary doc's id resolve to a loaded inscription?
   // The commentary archive covers more inscriptions than the workbench loads
-  // (it includes some that mwenge's transcription skips), so we check.
-  const selectedHasInscription = useMemo(() => {
-    if (!selectedDoc) return false;
-    if (inscriptionIds.has(selectedDoc.id)) return true;
-    // Also check for "HT1a" → "HT1" style fragment commentaries
-    const base = selectedDoc.id.replace(/[a-z]$/, "");
-    return inscriptionIds.has(base);
-  }, [selectedDoc, inscriptionIds]);
-
+  // (it includes some that mwenge's transcription skips), so we check —
+  // including sanitized filenames (APZa_3_ -> APZa<3>, CR(_)Zf1 -> CR(?)Zf1).
   const selectedInscriptionId = useMemo(() => {
     if (!selectedDoc) return null;
-    if (inscriptionIds.has(selectedDoc.id)) return selectedDoc.id;
+    const direct = docToInscriptionId.get(selectedDoc.id);
+    if (direct) return direct;
     const base = selectedDoc.id.replace(/[a-z]$/, "");
-    if (inscriptionIds.has(base)) return base;
-    return null;
-  }, [selectedDoc, inscriptionIds]);
+    return docToInscriptionId.get(base) ?? null;
+  }, [selectedDoc, docToInscriptionId]);
+
+  const selectedHasInscription = selectedInscriptionId !== null;
 
   // Pull the full inscription record for the matched id so we can read its
   // image arrays. Done via getState() rather than a selector because the
@@ -484,7 +487,7 @@ export default function CommentaryBrowser() {
                   </button>
                 )}
                 <a
-                  href={`${import.meta.env.BASE_URL?.replace(/\/+$/, "") ?? ""}/upstream/commentary/${encodeURIComponent(selectedDoc.filename)}`}
+                  href={`${COMMENTARY_BASE}/${encodeUrlPathSegment(selectedDoc.filename)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="dim"
@@ -723,35 +726,55 @@ function ImageThumb({
   captionColor?: string;
   onOpen: (src: string, alt: string, caption: React.ReactNode) => void;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === src;
   return (
     <figure style={{ margin: 0, maxWidth: 280 }}>
-      <button
-        onClick={() => onOpen(src, alt, caption)}
-        title="Click to enlarge"
-        style={{
-          display: "block",
-          padding: 6,
-          background: bg,
-          border: "1px solid var(--border)",
-          borderRadius: 4,
-          cursor: "zoom-in",
-          lineHeight: 0,
-        }}
-      >
-        <img
-          src={src}
-          alt={alt}
-          loading="lazy"
+      {failed ? (
+        <div
+          className="dim"
+          style={{
+            padding: "16px 12px",
+            fontSize: 11,
+            fontStyle: "italic",
+            textAlign: "center",
+            background: "var(--surface-1)",
+            border: "1px dashed var(--border)",
+            borderRadius: 4,
+          }}
+        >
+          Image unavailable.
+        </div>
+      ) : (
+        <button
+          onClick={() => onOpen(src, alt, caption)}
+          title="Click to enlarge"
           style={{
             display: "block",
-            maxHeight: 200,
-            maxWidth: 260,
-            width: "auto",
-            height: "auto",
-            objectFit: "contain",
+            padding: 6,
+            background: bg,
+            border: "1px solid var(--border)",
+            borderRadius: 4,
+            cursor: "zoom-in",
+            lineHeight: 0,
           }}
-        />
-      </button>
+        >
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            onError={() => setFailedSrc(src)}
+            style={{
+              display: "block",
+              maxHeight: 200,
+              maxWidth: 260,
+              width: "auto",
+              height: "auto",
+              objectFit: "contain",
+            }}
+          />
+        </button>
+      )}
       <figcaption
         className="dim"
         style={{
@@ -761,8 +784,8 @@ function ImageThumb({
           color: captionColor,
         }}
       >
-        {caption}{" "}
-        <span style={{ opacity: 0.65 }}>· click to enlarge ⤢</span>
+        {caption}
+        {!failed && <span style={{ opacity: 0.65 }}> · click to enlarge ⤢</span>}
       </figcaption>
     </figure>
   );

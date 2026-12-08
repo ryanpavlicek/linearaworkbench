@@ -138,6 +138,37 @@ export const COMMENTARY_BASE: string =
   (import.meta.env.VITE_COMMENTARY_BASE as string | undefined) ??
   LOCAL_COMMENTARY;
 
+// Local mirror filenames sanitize Windows-illegal path characters (<, >, ?)
+// to underscores so git checkouts and static builds stay portable across OSes.
+// Mirrors the naming already used by public/upstream/commentary/ (e.g.
+// APZa<3> -> APZa_3_.html, CR(?)Zf1 -> CR(_)Zf1.html, PKZb? -> PKZb_.html).
+export function sanitizeLocalMirrorPath(relative: string): string {
+  return relative.replace(/[<>?]/g, "_");
+}
+
+function isRemoteBase(base: string): boolean {
+  return /^https?:\/\//i.test(base);
+}
+
+// Percent-encode a single URL path segment while preserving RFC 3986
+// path sub-delims `+` and `,`. Standard encodeURIComponent turns `+` into
+// `%2B`, which decodeURI-based static servers (e.g. vite preview / sirv)
+// leave un-decoded and fail to resolve against files like HT42+59-Facsimile.jpg.
+export function encodeUrlPathSegment(segment: string): string {
+  return encodeURIComponent(segment)
+    .replace(/%2B/gi, "+")
+    .replace(/%2C/gi, ",");
+}
+
+function encodePathSegments(relative: string): string {
+  return relative.split("/").map(encodeUrlPathSegment).join("/");
+}
+
+// Upstream commentary filenames that don't follow a mechanical ID transform.
+export const COMMENTARY_ID_ALIASES: Readonly<Record<string, string>> = {
+  "HTWc3022(?)": "HT(_)Wc3022",
+};
+
 // The upstream commentary files are keyed by parent-tablet ID, not the
 // per-fragment inscription ID. e.g. HT6a and HT6b both resolve to HT6.html,
 // HT127fr.1 to HT127.html. This helper derives the canonical parent ID.
@@ -150,14 +181,15 @@ export function canonicalCommentaryId(inscriptionId: string): string {
   // Strip trailing single lowercase letter that follows a digit
   // (HT6a → HT6, KH11b → KH11)
   id = id.replace(/(\d)[a-z]$/, "$1");
-  // Strip "?" indicating uncertainty on the ID
-  id = id.replace(/\?$/, "");
   return id;
 }
 
 export function commentaryUrl(inscriptionId: string): string {
   const canonical = canonicalCommentaryId(inscriptionId);
-  return `${COMMENTARY_BASE}/${encodeURIComponent(canonical)}.html`;
+  const resolved = isRemoteBase(COMMENTARY_BASE)
+    ? canonical.replace(/\?$/, "")
+    : sanitizeLocalMirrorPath(COMMENTARY_ID_ALIASES[canonical] ?? canonical);
+  return `${COMMENTARY_BASE}/${encodeUrlPathSegment(resolved)}.html`;
 }
 
 // SigLA (https://sigla.phis.me/) keys its documents by space-separated IDs
@@ -206,11 +238,18 @@ export function siglaSignListUrl(signLabel?: string): string {
 }
 
 // Resolve any relative upstream path (e.g. "images/HT1-Facsimile.jpg",
-// "papers/GORILA-Vol1.pdf#page=38") to a usable URL. Preserves fragments
-// and pass-through any absolute URL the corpus might contain.
+// "papers/GORILA-Vol1.pdf#page=38") to a usable URL. Preserves fragments,
+// maps local mirror paths through sanitizeLocalMirrorPath so <, >, ? work
+// on every OS and URL parser, and passes through absolute URLs unchanged.
 export function upstreamAsset(relative: string): string {
   if (!relative) return "";
   if (/^https?:\/\//i.test(relative)) return relative;
-  const stripped = relative.replace(/^\/+/, "");
-  return `${ASSET_BASE}/${stripped}`;
+  const hashIdx = relative.indexOf("#");
+  const rawPath = hashIdx >= 0 ? relative.slice(0, hashIdx) : relative;
+  const fragment = hashIdx >= 0 ? relative.slice(hashIdx) : "";
+  const stripped = rawPath.replace(/^\/+/, "");
+  const normalized = isRemoteBase(ASSET_BASE)
+    ? stripped
+    : sanitizeLocalMirrorPath(stripped);
+  return `${ASSET_BASE}/${encodePathSegments(normalized)}${fragment}`;
 }
