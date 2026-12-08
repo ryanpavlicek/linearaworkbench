@@ -1,0 +1,60 @@
+name: Release Linear A commentary
+
+# Builds a single deterministic tar.gz of public/upstream/commentary (HTML +
+# inline vessel/layout drawings), public/corpus/commentary-index.json, and the
+# Noto Sans Linear A font, then publishes it as an immutable release asset so
+# pyaegean's aegean.data.fetch('lineara-commentary') can download it cleanly.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (immutable; bump the suffix for new content, e.g. lineara-commentary-v1)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Refuse to overwrite an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Tags are immutable — bump the version suffix instead."
+            exit 1
+          fi
+
+      - name: Build commentary tarball (deterministic)
+        run: |
+          mkdir -p /tmp/la-comm/fonts
+          cp -r public/upstream/commentary /tmp/la-comm/commentary
+          cp public/corpus/commentary-index.json /tmp/la-comm/commentary-index.json
+          cp public/fonts/noto-sans-linear-a-linear-a-400.woff2 /tmp/la-comm/fonts/noto-sans-linear-a-linear-a-400.woff2
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+              --mtime='UTC 2020-01-01' \
+              -cf - -C /tmp/la-comm commentary commentary-index.json fonts \
+              | gzip -n > lineara-commentary.tar.gz
+          ls -lh lineara-commentary.tar.gz
+          sha256sum lineara-commentary.tar.gz | tee sha256.txt
+          {
+            echo '### lineara-commentary.tar.gz'
+            echo '```'
+            cat sha256.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          notes="1,694 per-inscription Linear A commentary HTML files mirrored from John Younger's pre-2024 KU site (via mwenge/lineara.xyz), 42 inline vessel/layout drawings, prebuilt commentary search index, and Noto Sans Linear A font (OFL-1.1). Academic reference only. Fetched by pyaegean via aegean.data.fetch('lineara-commentary')."
+          gh release create "$TAG" lineara-commentary.tar.gz \
+            --latest=false \
+            --title "Linear A Younger commentary archive" --notes "$notes"

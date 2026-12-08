@@ -56,4 +56,5 @@ jobs:
         run: |
           notes="Facsimiles/photographs of Linear A inscriptions. © École Française d'Athènes and other rightsholders; redistributed for academic reference only. Fetched (not re-hosted) by pyaegean via aegean.data.fetch('lineara-images')."
           gh release create "$TAG" lineara-images.tar.gz \
+            --latest=false \
             --title "Linear A imagery" --notes "$notes"
