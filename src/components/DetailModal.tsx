@@ -1,4 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Code2,
+  Download,
+  X,
+} from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { wordToPhonetic, extractRoot } from "../lib/algorithms";
@@ -187,12 +195,13 @@ function WordDetailBody({ word }: { word: string }) {
           <CollectionPicker kind="word" value={word} />
           <CopyLinkButton />
           <button
+            type="button"
             className="modal-close"
             onClick={close}
             aria-label="Close"
             title="Close (Esc)"
           >
-            ✕
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -418,12 +427,14 @@ function InscriptionNavigator({ id }: { id: string }) {
       title={`Step through inscriptions by ${axis} (Alt+←/→)`}
     >
       <button
+        type="button"
         className="btn btn-outline btn-sm"
         disabled={!prev}
         onClick={() => prev && show(prev.id)}
-        style={{ borderRadius: "4px 0 0 4px", border: 0 }}
+        aria-label="Previous inscription"
+        style={{ borderRadius: "5px 0 0 5px", border: 0, padding: "5px 7px" }}
       >
-        ←
+        <ArrowLeft size={12} aria-hidden="true" />
       </button>
       <span
         className="dim"
@@ -455,12 +466,14 @@ function InscriptionNavigator({ id }: { id: string }) {
         <option value="period">same period</option>
       </select>
       <button
+        type="button"
         className="btn btn-outline btn-sm"
         disabled={!next}
         onClick={() => next && show(next.id)}
-        style={{ borderRadius: "0 4px 4px 0", border: 0 }}
+        aria-label="Next inscription"
+        style={{ borderRadius: "0 5px 5px 0", border: 0, padding: "5px 7px" }}
       >
-        →
+        <ArrowRight size={12} aria-hidden="true" />
       </button>
     </div>
   );
@@ -568,7 +581,8 @@ function InscriptionDetailBody({ id }: { id: string }) {
             rel="noopener noreferrer"
             title="Open the bundled commentary file in a standalone tab. The same commentary is also rendered inline below."
           >
-            Commentary ↗
+            <span>Commentary</span>
+            <ArrowUpRight size={12} aria-hidden="true" />
           </a>
           <a
             className="btn btn-outline btn-sm"
@@ -577,17 +591,21 @@ function InscriptionDetailBody({ id }: { id: string }) {
             rel="noopener noreferrer"
             title="Open the paleographic record for this inscription on SigLA (signs of Linear A — per-scribe sign drawings)"
           >
-            Paleography ↗
+            <span>Paleography</span>
+            <ArrowUpRight size={12} aria-hidden="true" />
           </a>
           <button
+            type="button"
             className="btn btn-outline btn-sm"
             onClick={exportJson}
             title="Download this inscription as structured JSON — all canonical metadata, the workbench's derived analyses (tablet-structure category, accounting balance check), and your annotations / collection memberships / pin state. Same schema as Data Export › Full corpus JSON."
           >
-            JSON ↓
+            <Download size={12} aria-hidden="true" />
+            <span>JSON</span>
           </button>
           <CiteButton id={ins.id} site={ins.site} />
           <button
+            type="button"
             className="btn btn-outline btn-sm"
             title="Copy a pyaegean snippet that loads this inscription in Python (pip install pyaegean — the toolkit that ports this workbench's analysis)"
             onClick={() => {
@@ -601,44 +619,28 @@ function InscriptionDetailBody({ id }: { id: string }) {
               );
             }}
           >
-            Py ⧉
+            <Code2 size={12} aria-hidden="true" />
+            <span>Py</span>
           </button>
           <PinButton kind="inscription" value={ins.id} />
           <CollectionPicker kind="inscription" value={ins.id} />
           <CopyLinkButton />
           <button
+            type="button"
             className="modal-close"
             onClick={close}
             aria-label="Close"
             title="Close (Esc)"
           >
-            ✕
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
       <div className="modal-body">
         {ins.glyphs && (
-          <div
-            style={{
-              padding: "16px 18px",
-              background: "var(--surface-1)",
-              border: "1px solid var(--border)",
-              borderRadius: 6,
-              marginBottom: 16,
-            }}
-          >
-            <div
-              style={{
-                font: "600 10px var(--sans)",
-                color: "var(--text-muted)",
-                textTransform: "uppercase",
-                letterSpacing: 0.6,
-                marginBottom: 8,
-              }}
-            >
-              Glyphs (parsed inscription)
-            </div>
-            <GlyphRun glyphs={ins.glyphs} size={26} />
+          <div className="glyph-plaque">
+            <div className="glyph-plaque-label">Glyphs (parsed inscription)</div>
+            <GlyphRun glyphs={ins.glyphs} size={28} />
           </div>
         )}
 
