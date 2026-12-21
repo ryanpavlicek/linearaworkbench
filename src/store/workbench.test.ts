@@ -327,7 +327,7 @@ describe("corpus loading", () => {
     vi.unstubAllGlobals();
   });
 
-  it("loadCorpusFromCustomUrl normalizes the document and records the source", async () => {
+  it("loadCorpusFromCustomUrl normalizes the document, records sanitized provenance, and suppresses Linear A signs for unlabelled arrays", async () => {
     const fetchMock = vi.fn(async (url: string) =>
       ({
         ok: true,
@@ -335,17 +335,62 @@ describe("corpus loading", () => {
         json: async () =>
           url.includes("signs")
             ? [sign("KU")]
-            : [{ id: "MY1", words: ["KU-RO"] }], // minimal record, no metadata
+            : [{ id: "MY1", words: ["KU-RO"] }], // minimal unlabelled record
       }) as unknown as Response,
     );
     vi.stubGlobal("fetch", fetchMock);
     await store().loadCorpusFromCustomUrl(
-      "https://example.org/my.json",
+      "https://user:secret@example.org/my.json?token=xyz",
       "/corpus/signs.json",
     );
     expect(store().loaded).toBe(true);
+    expect(store().scriptId).toBe("custom");
     expect(store().corpusSource).toBe("https://example.org/my.json");
+    expect(store().corpusProvenance.bundled).toBe(false);
+    expect(store().corpusProvenance.exportFilename).toBe("my.json");
+    expect(store().corpusProvenance.sourceUrl).toBe("https://example.org/my.json");
     expect(store().corpus.byId.get("MY1")?.site).toBe("Unknown");
+    // Unlabelled array must not inherit Linear A sign inventory.
+    expect(store().corpus.signs).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
+  it("loadCorpusFromCustomUrl propagates _meta provenance and never infers bundled from script === 'lineara'", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      ({
+        ok: true,
+        status: 200,
+        json: async () =>
+          url.includes("signs")
+            ? [sign("KU")]
+            : {
+                _meta: {
+                  schemaVersion: 1,
+                  script: "lineara",
+                  corpusSource: "SigLA: The Signs of Linear A",
+                  datasetId: "sigla",
+                  datasetName: "SigLA",
+                  edition: "Salgarella & Castellan",
+                  rights: "CC BY-SA 4.0",
+                },
+                inscriptions: [{ id: "HT13", words: ["KU-RO"] }],
+              },
+      }) as unknown as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await store().loadCorpusFromCustomUrl(
+      "/api/local/corpus.json",
+      "/corpus/signs.json",
+    );
+    expect(store().scriptId).toBe("lineara");
+    expect(store().corpusProvenance.bundled).toBe(false);
+    expect(store().corpusProvenance.datasetId).toBe("sigla");
+    expect(store().corpusProvenance.edition).toBe("Salgarella & Castellan");
+    expect(store().corpusProvenance.rights).toBe("CC BY-SA 4.0");
+    // Internal loopback bridge URL does not become a fake export filename.
+    expect(store().corpusProvenance.exportFilename).toBeNull();
+    // Explicit Linear A corpus keeps Linear A signs when inline signs are omitted.
+    expect(store().corpus.signsByLabel.get("KU")).toBeDefined();
     vi.unstubAllGlobals();
   });
 
@@ -362,27 +407,49 @@ describe("corpus loading", () => {
     vi.unstubAllGlobals();
   });
 
-  it("applyCustomCorpus swaps the corpus, keeps signs, and resets detail/scope", () => {
+  it("applyCustomCorpus swaps the corpus, suppresses Linear A signs for unlabelled arrays, preserves them for custom Linear A, and resets detail/scope", () => {
     store().loadCorpusFromInscriptions(
       [blank("HT1", "HT", ["KU-RO"])],
       [sign("KU")],
     );
+    expect(store().corpusProvenance.bundled).toBe(true);
     store().showInscription("HT1");
     store().setScope({ site: "HT" });
     const result = store().applyCustomCorpus(
       [{ id: "MY1", words: ["A-B"] }, { words: ["no-id"] }],
-      "my-file.json",
+      "/Users/alice/private/my-file.json",
     );
     expect(result).toEqual({ loaded: 1, skipped: 1 });
+    expect(store().scriptId).toBe("custom");
     expect(store().corpusSource).toBe("my-file.json");
+    expect(store().corpusProvenance.bundled).toBe(false);
+    expect(store().corpusProvenance.corpusSource).toBeNull();
+    expect(store().corpusProvenance.exportFilename).toBe("my-file.json");
     expect(store().corpus.byId.has("MY1")).toBe(true);
     expect(store().corpus.byId.has("HT1")).toBe(false);
-    expect(store().corpus.signsByLabel.get("KU")).toBeDefined(); // signs kept
+    expect(store().corpus.signs).toHaveLength(0); // Linear A signs suppressed for unlabelled array
     expect(store().detail).toBeNull();
     expect(store().scope).toEqual(EMPTY_SCOPE);
-    // the bundled loader clears the marker again
+
+    // Explicit custom Linear A keeps Linear A signs when loaded from a Linear A session,
+    // while still keeping bundled: false.
+    store().loadCorpusFromInscriptions([blank("HT1", "HT", ["KU-RO"])], [sign("KU")]);
+    store().applyCustomCorpus(
+      {
+        _meta: { script: "lineara", corpusSource: "Field notes" },
+        inscriptions: [{ id: "LA1", words: ["KU-RO"] }],
+      },
+      "field_notes.json",
+    );
+    expect(store().scriptId).toBe("lineara");
+    expect(store().corpusProvenance.bundled).toBe(false);
+    expect(store().corpusProvenance.corpusSource).toBe("Field notes");
+    expect(store().corpus.signsByLabel.get("KU")).toBeDefined();
+
+    // The bundled loader restores bundled: true and clears corpusSource again.
     store().loadCorpusFromInscriptions([blank("HT1", "HT", ["KU-RO"])], [sign("KU")]);
     expect(store().corpusSource).toBeNull();
+    expect(store().corpusProvenance.bundled).toBe(true);
   });
 
   it("applyCustomCorpus throws on unusable input without touching the corpus", () => {
@@ -393,6 +460,7 @@ describe("corpus loading", () => {
     expect(() => store().applyCustomCorpus({ nope: 1 }, "bad.json")).toThrow();
     expect(store().corpus.byId.has("HT1")).toBe(true);
     expect(store().corpusSource).toBeNull();
+    expect(store().corpusProvenance.bundled).toBe(true);
   });
 });
 

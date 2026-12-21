@@ -2463,3 +2463,60 @@ mark.help-hl,
   border-color: var(--rd) !important;
   color: var(--rd) !important;
 }
+
+/* ============================================================
+   Local-state loopback sync banner (`?localState=1`)
+   ============================================================ */
+.local-state-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  border-left-width: 3px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.local-state-banner.is-error {
+  border-left-color: var(--rd);
+}
+.local-state-banner.is-warn {
+  border-left-color: var(--am);
+}
+.local-state-banner-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.local-state-banner-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--am);
+}
+.local-state-banner.is-error .local-state-banner-icon {
+  color: var(--rd);
+}
+.local-state-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-dim);
+}
+.local-state-banner-text strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.local-state-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+

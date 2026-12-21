@@ -15,6 +15,7 @@ import {
 // version- and date-pinned) to the clipboard.
 export function CiteButton({ id, site }: { id: string; site?: string }) {
   const toast = useWorkbench((s) => s.toast_show);
+  const corpusProvenance = useWorkbench((s) => s.corpusProvenance);
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -46,7 +47,12 @@ export function CiteButton({ id, site }: { id: string; site?: string }) {
   }, [open]);
 
   function copy(style: CitationStyle) {
-    const text = buildInscriptionCitation({ id, site }, style);
+    const text = buildInscriptionCitation(
+      { id, site },
+      style,
+      undefined,
+      corpusProvenance,
+    );
     setOpen(false);
     if (!navigator.clipboard) {
       toast("Copying needs a secure (https) context", "error");
@@ -67,7 +73,11 @@ export function CiteButton({ id, site }: { id: string; site?: string }) {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Copy a citation for this inscription — GORILA as the edition, plus this page's permalink pinned to version and access date"
+        title={
+          corpusProvenance.bundled
+            ? "Copy a citation for this inscription — GORILA as the edition, plus this page's permalink pinned to version and access date"
+            : "Copy a citation for this inscription using the loaded custom corpus's provenance"
+        }
       >
         <Quote size={12} aria-hidden="true" />
         <span>Cite</span>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { downloadFile, upstreamAsset } from "../lib/helpers";
 import { wordToPhonetic } from "../lib/algorithms";
@@ -24,6 +24,10 @@ import {
   DEFAULT_CITATION_OPTIONS,
   type CitationStyle,
 } from "../lib/citations";
+import {
+  formatCorpusSourceLabel,
+  type CorpusProvenance,
+} from "../lib/corpusProvenance";
 import { sanitizeHtmlFragment } from "../lib/sanitizeHtml";
 import { safeDataImageUri, safeReportImageSrc } from "../lib/urlSafety";
 
@@ -174,6 +178,7 @@ interface ReportData {
   byId: Map<string, Inscription>;
   wordIndex: Map<string, WordEntry>;
   hyp: PhoneticOverrides;
+  corpusProvenance: CorpusProvenance;
 }
 
 // For HTML/Markdown export of note-block references, look up a better label
@@ -384,6 +389,7 @@ function buildMarkdown(d: ReportData, cfg: ReportConfig): string {
         includeYounger: b.includeYounger,
         includeSigla: b.includeSigla,
         includeWorkbench: b.includeWorkbench,
+        corpusProvenance: d.corpusProvenance,
       });
       if (cites) {
         if (b.style === "bibtex") {
@@ -402,17 +408,35 @@ function buildMarkdown(d: ReportData, cfg: ReportConfig): string {
       "",
     );
 
-  lines.push(
-    "## Sources",
-    "",
-    "- **Corpus:** GORILA — Godart, L. & Olivier, J.-P. (1976–1985). *Recueil des inscriptions en linéaire A*. École Française d'Athènes.",
-    "- **Digital corpus:** mwenge/lineara.xyz — <https://github.com/mwenge/lineara.xyz>",
-    "- **Commentary:** John Younger, *Linear A: introduction, syllabary, transliterated texts, lexicon* (2024) — <https://www.academia.edu/117949722/Younger_JG_Linear_A_folder_introduction>",
-    "- **Paleography:** SigLA — The Signs of Linear A — <https://sigla.phis.me/>",
-    "",
-    "> Analyses produced with the Linear A Research Workbench are exploratory. Linear A remains undeciphered; proposed readings are hypotheses, not established facts.",
-    "",
-  );
+  if (d.corpusProvenance.bundled) {
+    lines.push(
+      "## Sources",
+      "",
+      "- **Corpus:** GORILA — Godart, L. & Olivier, J.-P. (1976–1985). *Recueil des inscriptions en linéaire A*. École Française d'Athènes.",
+      "- **Digital corpus:** mwenge/lineara.xyz — <https://github.com/mwenge/lineara.xyz>",
+      "- **Commentary:** John Younger, *Linear A: introduction, syllabary, transliterated texts, lexicon* (2024) — <https://www.academia.edu/117949722/Younger_JG_Linear_A_folder_introduction>",
+      "- **Paleography:** SigLA — The Signs of Linear A — <https://sigla.phis.me/>",
+      "",
+      "> Analyses produced with the Linear A Research Workbench are exploratory. Linear A remains undeciphered; proposed readings are hypotheses, not established facts.",
+      "",
+    );
+  } else {
+    const prov = d.corpusProvenance;
+    const srcLines = [
+      "## Sources",
+      "",
+      `- **Corpus:** ${formatCorpusSourceLabel(prov)}`,
+    ];
+    if (prov.edition) srcLines.push(`- **Edition:** ${prov.edition}`);
+    if (prov.rights) srcLines.push(`- **Rights:** ${prov.rights}`);
+    if (prov.sourceUrl) srcLines.push(`- **URL:** <${prov.sourceUrl}>`);
+    srcLines.push(
+      "",
+      "> Analyses produced with the Linear A Research Workbench are exploratory.",
+      "",
+    );
+    lines.push(...srcLines);
+  }
   return lines.join("\n");
 }
 
@@ -644,6 +668,7 @@ function buildHtmlReport(
         includeYounger: b.includeYounger,
         includeSigla: b.includeSigla,
         includeWorkbench: b.includeWorkbench,
+        corpusProvenance: d.corpusProvenance,
       });
       if (cites) {
         const heading = b.heading
@@ -666,14 +691,32 @@ function buildHtmlReport(
     }
   }
 
-  parts.push(
-    '<section><h2>Sources</h2><ul class="sources">' +
-      '<li><b>Corpus:</b> GORILA — Godart, L. &amp; Olivier, J.-P. (1976–1985). <i>Recueil des inscriptions en linéaire A</i>. École Française d\'Athènes.</li>' +
-      "<li><b>Digital corpus:</b> mwenge/lineara.xyz</li>" +
-      "<li><b>Commentary:</b> John Younger, <i>Linear A: introduction, syllabary, transliterated texts, lexicon</i> (2024) — <a href=\"https://www.academia.edu/117949722/Younger_JG_Linear_A_folder_introduction\">academia.edu</a>.</li>" +
-      "<li><b>Paleography:</b> SigLA — The Signs of Linear A.</li></ul>" +
-      '<blockquote class="caveat">Analyses produced with the Linear A Research Workbench are exploratory. Linear A remains undeciphered; proposed readings are hypotheses, not established facts.</blockquote></section>',
-  );
+  if (d.corpusProvenance.bundled) {
+    parts.push(
+      '<section><h2>Sources</h2><ul class="sources">' +
+        '<li><b>Corpus:</b> GORILA — Godart, L. &amp; Olivier, J.-P. (1976–1985). <i>Recueil des inscriptions en linéaire A</i>. École Française d\'Athènes.</li>' +
+        "<li><b>Digital corpus:</b> mwenge/lineara.xyz</li>" +
+        '<li><b>Commentary:</b> John Younger, <i>Linear A: introduction, syllabary, transliterated texts, lexicon</i> (2024) — <a href="https://www.academia.edu/117949722/Younger_JG_Linear_A_folder_introduction">academia.edu</a>.</li>' +
+        "<li><b>Paleography:</b> SigLA — The Signs of Linear A.</li></ul>" +
+        '<blockquote class="caveat">Analyses produced with the Linear A Research Workbench are exploratory. Linear A remains undeciphered; proposed readings are hypotheses, not established facts.</blockquote></section>',
+    );
+  } else {
+    const prov = d.corpusProvenance;
+    const items = [
+      `<li><b>Corpus:</b> ${esc(formatCorpusSourceLabel(prov))}</li>`,
+    ];
+    if (prov.edition)
+      items.push(`<li><b>Edition:</b> ${esc(prov.edition)}</li>`);
+    if (prov.rights) items.push(`<li><b>Rights:</b> ${esc(prov.rights)}</li>`);
+    if (prov.sourceUrl)
+      items.push(
+        `<li><b>URL:</b> <a href="${esc(prov.sourceUrl)}">${esc(prov.sourceUrl)}</a></li>`,
+      );
+    parts.push(
+      `<section><h2>Sources</h2><ul class="sources">${items.join("")}</ul>` +
+        '<blockquote class="caveat">Analyses produced with the Linear A Research Workbench are exploratory.</blockquote></section>',
+    );
+  }
 
   const css = `
     :root { color-scheme: light dark; --bg: #fff; --text: #1a1d23; --dim: #6b7280; --border: #e2e5ea; --surface: #f7f8fa; --surface-2: #fafbfc; --link: #1d4ed8; --hl: #fde047; --hl-fg: #713f12; }
@@ -953,6 +996,7 @@ export default function ResearchReport() {
   const byId = useWorkbench((s) => s.corpus.byId);
   const wordIndex = useWorkbench((s) => s.corpus.wordIndex);
   const hyp = useWorkbench((s) => s.hypothesis);
+  const corpusProvenance = useWorkbench((s) => s.corpusProvenance);
   const toast = useWorkbench((s) => s.toast_show);
 
   const [cfg, setCfg] = useState<ReportConfig>(() => {
@@ -962,7 +1006,12 @@ export default function ResearchReport() {
   });
   const [busy, setBusy] = useState(false);
 
+  const cfgMountedRef = useRef(false);
   useEffect(() => {
+    if (!cfgMountedRef.current) {
+      cfgMountedRef.current = true;
+      return;
+    }
     saveJson(KEYS.reportLayout, cfg);
   }, [cfg]);
 
@@ -977,6 +1026,7 @@ export default function ResearchReport() {
       byId,
       wordIndex,
       hyp,
+      corpusProvenance,
     }),
     [
       annotations,
@@ -988,6 +1038,7 @@ export default function ResearchReport() {
       byId,
       wordIndex,
       hyp,
+      corpusProvenance,
     ],
   );
 

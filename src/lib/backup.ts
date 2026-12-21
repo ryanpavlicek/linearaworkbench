@@ -14,6 +14,18 @@ const BACKUP_VERSION = 1;
 export const BACKUP_KIND = "linear-a-workbench-backup";
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 
+/**
+ * Keys under the workbench prefix that reflect ephemeral navigation, install
+ * housekeeping, or derived remote caches rather than researcher-authored state.
+ * Excluded from automatic loopback-sync diffing and stale-storage detection so
+ * corpus loads, version bumps, and tab navigation never trigger PUTs.
+ */
+export const RESEARCH_IGNORED_KEYS: ReadonlySet<string> = new Set([
+  "active-module",
+  "last-seen-version",
+  "lb-sign-frequencies",
+]);
+
 export interface BackupFile {
   kind: typeof BACKUP_KIND;
   version: number;
@@ -55,13 +67,112 @@ export function buildBackup(): BackupFile {
   };
 }
 
+/** Deterministic JSON serialization with recursively sorted object keys. */
+export function canonicalSerialize(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map((item) => canonicalSerialize(item)).join(",") + "]";
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  const entries: string[] = [];
+  for (const k of keys) {
+    const v = obj[k];
+    if (v === undefined) continue;
+    entries.push(`${JSON.stringify(k)}:${canonicalSerialize(v)}`);
+  }
+  return "{" + entries.join(",") + "}";
+}
+
+function extractBackupData(
+  source: BackupFile | Record<string, unknown>,
+): Record<string, unknown> {
+  if (isBackupFile(source)) return source.data;
+  return source as Record<string, unknown>;
+}
+
+/**
+ * Canonical serialization of a backup's `data` map, excluding `exportedAt`
+ * and independent of object/localStorage key iteration order. Pass
+ * `excludeKeys` (e.g. `RESEARCH_IGNORED_KEYS`) to ignore navigation and
+ * housekeeping keys.
+ */
+export function serializeBackupData(
+  source: BackupFile | Record<string, unknown>,
+  opts?: { excludeKeys?: ReadonlySet<string> },
+): string {
+  const raw = extractBackupData(source);
+  const exclude = opts?.excludeKeys;
+  const filtered = Object.create(null) as Record<string, unknown>;
+  for (const key of Object.keys(raw).sort()) {
+    if (!key || FORBIDDEN_KEYS.has(key)) continue;
+    if (exclude?.has(key)) continue;
+    const val = raw[key];
+    if (val === undefined) continue;
+    filtered[key] = val;
+  }
+  return canonicalSerialize(filtered);
+}
+
+/** Compare two backups' persisted data canonically, ignoring `exportedAt`. */
+export function backupDataEquals(
+  a: BackupFile | Record<string, unknown>,
+  b: BackupFile | Record<string, unknown>,
+  opts?: { excludeKeys?: ReadonlySet<string> },
+): boolean {
+  return serializeBackupData(a, opts) === serializeBackupData(b, opts);
+}
+
+/** Canonical snapshot of persisted research data in localStorage (excluding navigation/housekeeping). */
+export function getResearchDataSnapshot(): string {
+  return serializeBackupData(buildBackup(), {
+    excludeKeys: RESEARCH_IGNORED_KEYS,
+  });
+}
+
+function isNonEmptyResearchValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value as object).length > 0;
+  return true;
+}
+
+/**
+ * Return true when browser localStorage currently holds any non-empty
+ * researcher-persisted data under the workbench prefix (ignoring ephemeral
+ * navigation and install-housekeeping keys).
+ */
+export function hasPersistedResearchData(): boolean {
+  const backup = buildBackup();
+  for (const [key, value] of Object.entries(backup.data)) {
+    if (!key || FORBIDDEN_KEYS.has(key) || RESEARCH_IGNORED_KEYS.has(key)) {
+      continue;
+    }
+    if (isNonEmptyResearchValue(value)) return true;
+  }
+  return false;
+}
+
 export interface RestoreReport {
   applied: number; // keys written
-  skipped: number; // keys ignored (e.g. malformed)
+  skipped: number; // keys ignored (e.g. malformed or failed)
   cleared: number; // pre-existing keys removed in replace mode
+  ok: boolean; // true only when all keys staged and applied without skips or storage errors
+  error?: string;
 }
 
 export type RestoreMode = "merge" | "replace";
+
+export interface RestoreOptions {
+  /**
+   * When true, any invalid/forbidden/unserializable key aborts before
+   * mutating browser storage, and any write error rolls back all writes.
+   */
+  strict?: boolean;
+}
 
 /**
  * Validate that an arbitrary parsed object looks like a backup file. Any
@@ -84,38 +195,38 @@ export function isBackupFile(x: unknown): x is BackupFile {
 }
 
 /**
- * Apply a backup to localStorage. In `replace` mode, existing prefixed keys
- * are snapshotted in memory first so a mid-restore QuotaExceededError rolls
- * back cleanly instead of leaving user data wiped. In `merge` mode, only the
- * keys present in the backup are overwritten.
+ * Apply a backup to localStorage. Stages and validates all entries before
+ * mutating browser storage. In `replace` mode (or `strict: true`), existing
+ * prefixed keys are snapshotted in memory first so a mid-restore
+ * QuotaExceededError or validation error rolls back cleanly instead of
+ * leaving user data wiped. In non-strict `merge` mode, only the keys present
+ * in the backup are overwritten.
  */
 export function applyBackup(
   file: BackupFile,
   mode: RestoreMode,
+  opts?: RestoreOptions,
 ): RestoreReport {
-  const previous = new Map<string, string>();
-  let cleared = 0;
-  if (mode === "replace") {
-    for (let i = 0; i < localStorage.length; i++) {
-      const fullKey = localStorage.key(i);
-      if (fullKey && fullKey.startsWith(PREFIX)) {
-        const val = localStorage.getItem(fullKey);
-        if (val !== null) previous.set(fullKey, val);
-      }
-    }
-    for (const k of previous.keys()) localStorage.removeItem(k);
-    cleared = previous.size;
+  const strict = opts?.strict ?? false;
+  if (!isBackupFile(file)) {
+    return {
+      applied: 0,
+      skipped: 0,
+      cleared: 0,
+      ok: false,
+      error: "Backup payload failed schema validation.",
+    };
   }
 
-  // Stage serialized pairs first so invalid/unserializable values are skipped
-  // cleanly before mutating storage.
+  // Stage and validate every entry BEFORE touching localStorage.
   const staged: [string, string][] = [];
   let skipped = 0;
-  for (const [key, value] of Object.entries(file.data)) {
+  for (const key of Object.keys(file.data)) {
     if (typeof key !== "string" || !key || FORBIDDEN_KEYS.has(key)) {
       skipped++;
       continue;
     }
+    const value = file.data[key];
     try {
       const encoded = typeof value === "string" ? value : JSON.stringify(value);
       if (typeof encoded !== "string") {
@@ -128,17 +239,85 @@ export function applyBackup(
     }
   }
 
+  if (strict && skipped > 0) {
+    return {
+      applied: 0,
+      skipped,
+      cleared: 0,
+      ok: false,
+      error: `Backup contained ${skipped} invalid or skipped key${skipped === 1 ? "" : "s"}.`,
+    };
+  }
+
+  // Snapshot existing storage before any mutation so failures roll back atomically.
+  const previous = new Map<string, string>();
+  const priorForMerge = new Map<string, string | null>();
+  try {
+    if (mode === "replace") {
+      for (let i = 0; i < localStorage.length; i++) {
+        const fullKey = localStorage.key(i);
+        if (fullKey && fullKey.startsWith(PREFIX)) {
+          const val = localStorage.getItem(fullKey);
+          if (val !== null) previous.set(fullKey, val);
+        }
+      }
+    } else if (strict) {
+      for (const [fullKey] of staged) {
+        priorForMerge.set(fullKey, localStorage.getItem(fullKey));
+      }
+    }
+  } catch (err) {
+    return {
+      applied: 0,
+      skipped: staged.length + skipped,
+      cleared: 0,
+      ok: false,
+      error: `Could not read browser storage before restore: ${String(err)}`,
+    };
+  }
+
+  let cleared = 0;
+  if (mode === "replace") {
+    try {
+      for (const k of previous.keys()) localStorage.removeItem(k);
+      cleared = previous.size;
+    } catch (err) {
+      for (const [k, v] of previous) {
+        try {
+          localStorage.setItem(k, v);
+        } catch {
+          // best effort
+        }
+      }
+      return {
+        applied: 0,
+        skipped: staged.length + skipped,
+        cleared: 0,
+        ok: false,
+        error: `Could not clear browser storage before restore: ${String(err)}`,
+      };
+    }
+  }
+
   let applied = 0;
+  let writeErrors = 0;
   const written: string[] = [];
   for (const [fullKey, encoded] of staged) {
     try {
       localStorage.setItem(fullKey, encoded);
       written.push(fullKey);
       applied++;
-    } catch {
+    } catch (err) {
+      writeErrors++;
       if (mode === "replace") {
         // Roll back partial replace so pre-existing researcher data is not lost.
-        for (const k of written) localStorage.removeItem(k);
+        for (const k of written) {
+          try {
+            localStorage.removeItem(k);
+          } catch {
+            // best effort
+          }
+        }
         for (const [k, v] of previous) {
           try {
             localStorage.setItem(k, v);
@@ -146,12 +325,50 @@ export function applyBackup(
             // best effort
           }
         }
-        return { applied: 0, skipped: staged.length + skipped, cleared: 0 };
+        return {
+          applied: 0,
+          skipped: staged.length + skipped,
+          cleared: 0,
+          ok: false,
+          error: `Browser storage write failed (quota or access error): ${String(err)}`,
+        };
+      }
+      if (strict) {
+        for (const k of written) {
+          try {
+            const oldVal = priorForMerge.get(k);
+            if (oldVal === null || oldVal === undefined) {
+              localStorage.removeItem(k);
+            } else {
+              localStorage.setItem(k, oldVal);
+            }
+          } catch {
+            // best effort
+          }
+        }
+        return {
+          applied: 0,
+          skipped: staged.length + skipped,
+          cleared: 0,
+          ok: false,
+          error: `Browser storage write failed (quota or access error): ${String(err)}`,
+        };
       }
       skipped++;
     }
   }
-  return { applied, skipped, cleared };
+  const ok = skipped === 0 && writeErrors === 0;
+  return {
+    applied,
+    skipped,
+    cleared,
+    ok,
+    ...(ok
+      ? {}
+      : {
+          error: `Restore skipped ${skipped} key${skipped === 1 ? "" : "s"}.`,
+        }),
+  };
 }
 
 /**

@@ -4,6 +4,15 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 2.1.1 — 2026-12-21
+
+### Local State Synchronization & Backup Safety
+- **Typed initialization and atomic browser restore** (`src/lib/localBridge.ts`, `src/lib/backup.ts`, `src/lib/persistence.ts`, `src/components/LocalStateBanner.tsx`): distinguished `disabled`, `absent` (`204`), `loaded` (`200`), and `failed` initialization outcomes; staged and validated backup payloads before mutating `localStorage` with automatic rollback on quota or schema errors; required an actual change to persisted research state (excluding `exportedAt` and UI navigation keys) before issuing any `PUT`.
+- **Optimistic concurrency and conflict preservation** (`src/lib/localBridge.ts`, `src/App.tsx`): added `ETag` / `If-Match` / `If-None-Match: *` revision guards with `412` conflict banners, single-flight serialized save queueing, retry controls that preserve newer local edits, and explicit manual import when stale local notes meet an empty file.
+
+### Custom Corpus Provenance & Citations
+- **Sanitized corpus provenance** (`src/lib/corpusProvenance.ts`, `src/lib/customCorpus.ts`, `src/lib/citations.ts`, `src/lib/pyaegean.ts`, `src/lib/corpusExport.ts`): carried `_meta` provenance (`bundled`, `corpusSource`, `script`, `datasetId`, `edition`, `rights`, `sourceUrl`) through custom imports, single-record and bulk exports, citations, and generated Python snippets without applying GORILA or bundled Linear A citations to custom corpora or leaking local filesystem paths, credentials, or URL query strings.
+
 ## 2.1.0 — 2026-11-26
 
 Multi-script support for bring-your-own Aegean corpora (Linear B, Cypriot

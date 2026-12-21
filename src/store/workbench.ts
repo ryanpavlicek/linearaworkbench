@@ -30,6 +30,14 @@ import {
 import { KEYS, loadJson, saveJson } from "../lib/persistence";
 import { normalizeCorpusJson, normalizeSignsJson } from "../lib/customCorpus";
 import {
+  BUNDLED_CORPUS_PROVENANCE,
+  makeCustomProvenance,
+  sanitizeExportFilename,
+  sanitizeProvenanceText,
+  sanitizePublicUrl,
+  type CorpusProvenance,
+} from "../lib/corpusProvenance";
+import {
   resetActivePhoneticMap,
   setActivePhoneticMap,
 } from "../lib/signKeys";
@@ -85,6 +93,10 @@ interface State {
   // consolidated tab wrapper that maps several ids to one component, e.g.
   // cooc/network) remounts and actually honors the new focus/tab intent.
   intentSeq: number;
+  // Bumped whenever browser storage is reloaded/discarded externally (e.g.
+  // resolving a loopback local-state conflict), prompting mounted modules
+  // that hold module-local persisted state to re-read cleanly.
+  storageGeneration: number;
   toast: { message: string; tone: "info" | "error" } | null;
   detail:
     | { kind: "word"; value: string }
@@ -92,8 +104,10 @@ interface State {
     | null;
 
   // Non-null when a bring-your-own corpus replaced the bundled one for this
-  // session — the label shown in the top bar ("?corpus=" URL or a file name).
+  // session — the sanitized label shown in the top bar.
   corpusSource: string | null;
+  // Full structured provenance for the active corpus (bundled vs. custom).
+  corpusProvenance: CorpusProvenance;
 
   loadCorpusFromUrl: (baseUrl: string) => Promise<void>;
   loadCorpusFromInscriptions: (
@@ -113,6 +127,8 @@ interface State {
     raw: unknown,
     label: string,
   ) => { loaded: number; skipped: number };
+  // Reload all persisted research slices from browser localStorage.
+  rehydrateFromStorage: () => void;
 
   setScope: (patch: Partial<CorpusScope>) => void;
   clearScope: () => void;
@@ -360,10 +376,12 @@ export const useWorkbench = create<State>((set, get) => ({
   activeModule: loadJson<ModuleId>(KEYS.activeModule, "home"),
   moduleIntent: null,
   intentSeq: 0,
+  storageGeneration: 0,
   toast: null,
   detail: null,
 
   corpusSource: null,
+  corpusProvenance: BUNDLED_CORPUS_PROVENANCE,
 
   async loadCorpusFromUrl(baseUrl) {
     try {
@@ -391,6 +409,7 @@ export const useWorkbench = create<State>((set, get) => ({
       loaded: true,
       loadError: null,
       corpusSource: null,
+      corpusProvenance: BUNDLED_CORPUS_PROVENANCE,
     });
   },
 
@@ -418,19 +437,51 @@ export const useWorkbench = create<State>((set, get) => ({
       ]);
       const normalized = normalizeCorpusJson(raw);
       const fetchedSigns = normalizeSignsJson(rawSigns);
+      const scriptId: ScriptId =
+        parseScriptId(opts?.script) ??
+        normalized.scriptId ??
+        (normalized.meta.bundled ? "lineara" : "custom");
+      // Suppress inapplicable Linear A sign-inventory fallback for non-Linear A
+      // or unlabelled corpora unless an explicit `?signs=` or inline `signs`
+      // inventory was supplied.
       const finalSigns =
         normalized.signs && normalized.signs.length > 0
           ? normalized.signs
-          : fetchedSigns;
-      const scriptId: ScriptId =
-        parseScriptId(opts?.script) ?? normalized.scriptId ?? "lineara";
+          : opts?.customSignsUrl || scriptId === "lineara"
+            ? fetchedSigns
+            : [];
+      const safeUrl = sanitizePublicUrl(check.url);
+      const safeFilename =
+        normalized.meta.exportFilename ?? sanitizeExportFilename(check.url);
+      const corpusProvenance = makeCustomProvenance({
+        bundled: normalized.meta.bundled && scriptId === "lineara",
+        script: scriptId,
+        corpusSource:
+          normalized.meta.corpusSource ??
+          normalized.meta.datasetName ??
+          safeUrl,
+        datasetId: normalized.meta.datasetId,
+        datasetName: normalized.meta.datasetName,
+        edition: normalized.meta.edition,
+        rights: normalized.meta.rights,
+        sourceUrl: normalized.meta.sourceUrl ?? safeUrl,
+        exportFilename: safeFilename,
+      });
+      const displaySource = corpusProvenance.bundled
+        ? null
+        : (corpusProvenance.corpusSource ??
+          corpusProvenance.datasetName ??
+          safeUrl ??
+          safeFilename ??
+          "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
       set({
         corpus: buildIndex(normalized.inscriptions, finalSigns),
         scriptId,
         loaded: true,
         loadError: null,
-        corpusSource: check.url,
+        corpusSource: displaySource,
+        corpusProvenance,
         detail: null,
         scope: { ...EMPTY_SCOPE },
       });
@@ -442,24 +493,71 @@ export const useWorkbench = create<State>((set, get) => ({
   applyCustomCorpus(raw, label) {
     const normalized = normalizeCorpusJson(raw);
     set((s) => {
+      const scriptId: ScriptId =
+        normalized.scriptId ?? (normalized.meta.bundled ? "lineara" : "custom");
+      // Keep Linear A signs only when loading another Linear A corpus with no
+      // inline sign inventory; suppress Linear A inventory assumptions for
+      // Linear B, Cypriot, Cypro-Minoan, and unlabelled arrays.
       const finalSigns =
         normalized.signs && normalized.signs.length > 0
           ? normalized.signs
-          : s.corpus.signs;
-      const scriptId: ScriptId = normalized.scriptId ?? "lineara";
+          : scriptId === "lineara" && s.scriptId === "lineara"
+            ? s.corpus.signs
+            : [];
+      const safeFilename =
+        normalized.meta.exportFilename ?? sanitizeExportFilename(label);
+      const safeLabel = sanitizeProvenanceText(label);
+      const corpusProvenance = makeCustomProvenance({
+        bundled: normalized.meta.bundled && scriptId === "lineara",
+        script: scriptId,
+        corpusSource: normalized.meta.corpusSource,
+        datasetId: normalized.meta.datasetId,
+        datasetName: normalized.meta.datasetName,
+        edition: normalized.meta.edition,
+        rights: normalized.meta.rights,
+        sourceUrl: normalized.meta.sourceUrl,
+        exportFilename: safeFilename,
+      });
+      const displaySource = corpusProvenance.bundled
+        ? null
+        : (corpusProvenance.corpusSource ??
+          corpusProvenance.datasetName ??
+          safeLabel ??
+          safeFilename ??
+          "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
       return {
         corpus: buildIndex(normalized.inscriptions, finalSigns),
         scriptId,
         loaded: true,
         loadError: null,
-        corpusSource: label,
+        corpusSource: displaySource,
+        corpusProvenance,
         // The old corpus's open detail/scope would dangle against new ids.
         detail: null,
         scope: { ...EMPTY_SCOPE },
       };
     });
     return { loaded: normalized.inscriptions.length, skipped: normalized.skipped };
+  },
+
+  rehydrateFromStorage() {
+    set((s) => ({
+      savedHypotheses: loadJson<SavedHypothesis[]>(KEYS.savedHypotheses, []),
+      customLanguages: loadJson<ComparisonLanguages>(KEYS.customLanguages, {}),
+      annotations: loadJson<Annotation[]>(KEYS.annotations, []),
+      pins: loadJson<Pin[]>(KEYS.pins, []),
+      collections: loadJson<Collection[]>(KEYS.collections, []),
+      tabletCategories: loadJson<Record<string, string>>(KEYS.tabletCategories, {}),
+      findings: loadJson<Finding[]>(KEYS.findings, []),
+      notes: loadJson<ResearchNote[]>(KEYS.notes, []),
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...loadJson<Partial<DisplaySettings>>(KEYS.settings, {}),
+      },
+      undoStack: [],
+      storageGeneration: s.storageGeneration + 1,
+    }));
   },
 
   setScope: (patch) => set((s) => ({ scope: { ...s.scope, ...patch } })),

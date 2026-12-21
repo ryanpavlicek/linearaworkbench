@@ -8,13 +8,19 @@ import { DetailModal } from "./components/DetailModal";
 import { PinRail } from "./components/PinRail";
 import { CommandPalette } from "./components/CommandPalette";
 import { CategoryBadge } from "./components/CategoryBadge";
+import { LocalStateBanner } from "./components/LocalStateBanner";
 import { ModuleErrorBoundary } from "./components/ModuleErrorBoundary";
 import { EmbedCard } from "./components/EmbedCard";
 import { MODULE_COMPONENTS } from "./modules/registry";
-import { loadJson, saveJson } from "./lib/persistence";
+import { loadJson, onPersistenceWrite, saveJson } from "./lib/persistence";
+import { RESEARCH_IGNORED_KEYS } from "./lib/backup";
 import { WORKBENCH_VERSION } from "./lib/citations";
 import { parsePermalink } from "./lib/permalink";
-import { isLocalStateEnabled, pushLocalState } from "./lib/localBridge";
+import {
+  isLocalStateEnabled,
+  scheduleLocalSave,
+  type LocalStateInitResult,
+} from "./lib/localBridge";
 
 // ?embed=1#/i/<id> renders a chromeless single-tablet card for iframes.
 // Resolved once at boot — an embed never becomes the full app or vice versa.
@@ -24,11 +30,16 @@ const EMBED_ID: string | null = (() => {
   return p?.detail?.kind === "inscription" ? p.detail.value : null;
 })();
 
-export function App() {
+export interface AppProps {
+  localStateInit?: LocalStateInitResult;
+}
+
+export function App({ localStateInit: _localStateInit }: AppProps = {}) {
   const loaded = useWorkbench((s) => s.loaded);
   const loadError = useWorkbench((s) => s.loadError);
   const activeModule = useWorkbench((s) => s.activeModule);
   const intentSeq = useWorkbench((s) => s.intentSeq);
+  const storageGeneration = useWorkbench((s) => s.storageGeneration);
   const loadCorpus = useWorkbench((s) => s.loadCorpusFromUrl);
   const setActive = useWorkbench((s) => s.setActiveModule);
   const closeDetail = useWorkbench((s) => s.closeDetail);
@@ -86,19 +97,33 @@ export function App() {
   }, []);
 
   // Optional loopback workspace persistence (`aegean workbench --state`).
-  // Debounces writes to `/api/local/backup` whenever user research state changes.
+  // Only schedules debounced PUTs after successful initialization AND when
+  // canonical persisted research data (excluding exportedAt & navigation/
+  // housekeeping keys) actually changes.
   useEffect(() => {
     if (EMBED_ID || !isLocalStateEnabled()) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const unsub = useWorkbench.subscribe(() => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        void pushLocalState();
-      }, 600);
+    const unsubPersist = onPersistenceWrite((key) => {
+      if (RESEARCH_IGNORED_KEYS.has(key)) return;
+      scheduleLocalSave(600);
+    });
+    const unsubStore = useWorkbench.subscribe((state, prev) => {
+      if (
+        state.annotations !== prev.annotations ||
+        state.collections !== prev.collections ||
+        state.findings !== prev.findings ||
+        state.notes !== prev.notes ||
+        state.pins !== prev.pins ||
+        state.savedHypotheses !== prev.savedHypotheses ||
+        state.customLanguages !== prev.customLanguages ||
+        state.tabletCategories !== prev.tabletCategories ||
+        state.settings !== prev.settings
+      ) {
+        scheduleLocalSave(600);
+      }
     });
     return () => {
-      unsub();
-      if (timer) clearTimeout(timer);
+      unsubPersist();
+      unsubStore();
     };
   }, []);
 
@@ -207,6 +232,7 @@ export function App() {
         onClick={() => setMobileNavOpen(false)}
       />
       <main className="main">
+        <LocalStateBanner />
         {loadError ? (
           <div className="loader" role="alert">
             <span>Corpus failed to load: {loadError}</span>
@@ -232,7 +258,7 @@ export function App() {
         ) : !loaded ? (
           <div className="loader">
             <div className="loader-spinner" />
-            <span>Loading Linear A corpus…</span>
+            <span>Loading corpus…</span>
           </div>
         ) : (
           <>
@@ -245,12 +271,13 @@ export function App() {
                   </div>
                 }
               >
-                {/* Keyed by id + intent sequence: a pivot that lands on the
-                    already-mounted component (same id, or an alias mapped to
-                    the same tab wrapper) remounts it so the one-shot
-                    moduleIntent is read. Plain sidebar navigation carries no
-                    intent and never forces a spurious remount. */}
-                <ActiveModule key={`${activeModule}:${intentSeq}`} />
+                {/* Keyed by id + intent sequence + storageGeneration: a pivot
+                    that lands on the already-mounted component remounts it so
+                    the one-shot moduleIntent is read, and an external storage
+                    rehydration refreshes module-local persisted state. */}
+                <ActiveModule
+                  key={`${activeModule}:${intentSeq}:${storageGeneration}`}
+                />
               </Suspense>
             </ModuleErrorBoundary>
           </>

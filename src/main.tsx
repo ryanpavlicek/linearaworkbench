@@ -4,11 +4,11 @@ import { hydrateLocalState } from "./lib/localBridge";
 import "./styles.css";
 
 async function boot() {
-  await hydrateLocalState();
+  const localStateInit = await hydrateLocalState();
   const { App } = await import("./App");
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <App />
+      <App localStateInit={localStateInit} />
     </StrictMode>,
   );
 }

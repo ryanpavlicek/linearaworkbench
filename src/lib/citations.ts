@@ -8,6 +8,14 @@
 // snapshot the analyses were run against — important for reproducibility
 // since the workbench is updated frequently.
 
+import { getScriptProfile } from "../data/scripts";
+import {
+  BUNDLED_CORPUS_PROVENANCE,
+  sanitizeProvenanceText,
+  sanitizePublicUrl,
+  type CorpusProvenance,
+} from "./corpusProvenance";
+
 export type CitationStyle = "bibtex" | "apa" | "chicago" | "mla";
 
 export const CITATION_STYLE_LABEL: Record<CitationStyle, string> = {
@@ -21,7 +29,7 @@ export const CITATION_STYLE_LABEL: Record<CitationStyle, string> = {
 // package.json so the self-citation pins a reproducible release. Bump
 // version + year + date together on a release. Mirrored in CITATION.cff
 // at the repo root (cff `version` + `date-released`) and in package.json.
-export const WORKBENCH_VERSION = "2.1.0";
+export const WORKBENCH_VERSION = "2.1.1";
 const WORKBENCH_RELEASE_YEAR = "2026";
 const WORKBENCH_URL = "https://github.com/ryanpavlicek/linearaworkbench";
 
@@ -153,22 +161,188 @@ function siglaCitation(style: CitationStyle): string {
   }
 }
 
+function escapeBibtexText(s: string): string {
+  return s.replace(/[{}]/g, "").replace(/[#%]/g, (c) => `\\${c}`);
+}
+
+function dedupeParts(parts: (string | null | undefined)[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of parts) {
+    if (!part) continue;
+    const norm = part.trim().toLowerCase();
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(part.trim());
+  }
+  return out;
+}
+
+function customCorpusCitation(
+  prov: CorpusProvenance,
+  style: CitationStyle,
+  date: string,
+): string {
+  const scriptLabel =
+    prov.script === "custom" ? "Custom" : getScriptProfile(prov.script).label;
+  const dataset =
+    sanitizeProvenanceText(prov.datasetName) ??
+    sanitizeProvenanceText(prov.datasetId);
+  const corpusSource = sanitizeProvenanceText(prov.corpusSource);
+  const edition = sanitizeProvenanceText(prov.edition);
+  const rights = sanitizeProvenanceText(prov.rights);
+  const url = sanitizePublicUrl(prov.sourceUrl);
+
+  const primaryTitle =
+    dataset ??
+    corpusSource ??
+    edition ??
+    (prov.script === "custom"
+      ? "Custom corpus (source unspecified)"
+      : `Custom ${scriptLabel} corpus (source unspecified)`);
+  const extraParts = dedupeParts([
+    corpusSource && corpusSource.toLowerCase() !== primaryTitle.toLowerCase()
+      ? corpusSource
+      : null,
+    edition && edition.toLowerCase() !== primaryTitle.toLowerCase()
+      ? `Edition: ${edition}`
+      : null,
+    rights ? `Rights: ${rights}` : null,
+  ]);
+  const noteText = [...extraParts, `Accessed: ${date}`].join(". ");
+
+  switch (style) {
+    case "bibtex": {
+      const slug = (prov.datasetId ?? prov.script)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "") || "custom";
+      const lines = [
+        `@misc{corpus_${slug},`,
+        `  title = {${escapeBibtexText(primaryTitle)}},`,
+      ];
+      if (url) lines.push(`  url   = {${escapeBibtexText(url)}},`);
+      lines.push(`  note  = {${escapeBibtexText(noteText)}}`, "}");
+      return lines.join("\n");
+    }
+    case "apa": {
+      const bits = [`*${primaryTitle}*`];
+      if (extraParts.length) bits.push(extraParts.join(". "));
+      if (url) bits.push(url);
+      bits.push(`(Accessed ${date})`);
+      return `${bits.join(". ")}.`;
+    }
+    case "chicago": {
+      const bits = [`*${primaryTitle}*`];
+      if (extraParts.length) bits.push(extraParts.join(". "));
+      if (url) bits.push(url);
+      bits.push(`Accessed ${date}`);
+      return `${bits.join(". ")}.`;
+    }
+    case "mla": {
+      const bits = [`*${primaryTitle}*`];
+      if (extraParts.length) bits.push(extraParts.join(", "));
+      if (url) bits.push(url);
+      bits.push(`Accessed ${date}`);
+      return `${bits.join(". ")}.`;
+    }
+  }
+}
+
 /**
- * Per-inscription citation — the unit a paper actually cites. GORILA is the
- * printed edition of record; the workbench permalink is the digital point of
- * access, pinned to version + access date. No volume/page numbers: GORILA's
- * volume split is the researcher's to confirm against the physical edition,
- * and the inscription id is the stable scholarly handle either way.
+ * Per-inscription citation — the unit a paper actually cites. For the bundled
+ * Linear A corpus, GORILA is the printed edition of record and the workbench
+ * permalink is the digital point of access. For custom corpora (whether custom
+ * Linear A, Linear B, Cypriot, Cypro-Minoan, or an unlabelled dataset),
+ * citations reflect the dataset's actual sanitized provenance or label the
+ * source as unspecified — never fabricating GORILA or hosted permalinks, and
+ * never leaking local filesystem paths, credentials, or URL query strings.
  */
 export function buildInscriptionCitation(
   ins: { id: string; site?: string },
   style: CitationStyle,
   snapshotDate?: string,
+  provenance?: CorpusProvenance,
 ): string {
   const date = snapshotDate || new Date().toISOString().slice(0, 10);
   const v = WORKBENCH_VERSION;
-  const link = `https://linearaworkbench.xyz/#/i/${encodeURIComponent(ins.id)}`;
+  const prov = provenance ?? BUNDLED_CORPUS_PROVENANCE;
   const site = ins.site ? `, ${ins.site}` : "";
+
+  if (!prov.bundled) {
+    const scriptPrefix =
+      prov.script === "custom"
+        ? "Inscription"
+        : `${getScriptProfile(prov.script).label} inscription`;
+    const dataset =
+      sanitizeProvenanceText(prov.datasetName) ??
+      sanitizeProvenanceText(prov.datasetId);
+    const corpusSource = sanitizeProvenanceText(prov.corpusSource);
+    const edition = sanitizeProvenanceText(prov.edition);
+    const rights = sanitizeProvenanceText(prov.rights);
+    const url = sanitizePublicUrl(prov.sourceUrl);
+
+    const sourceParts = dedupeParts([dataset, corpusSource, edition]);
+    const sourceText =
+      sourceParts.length > 0
+        ? sourceParts.join("; ")
+        : "Source unspecified (custom corpus)";
+    const rightsNote = rights ? `Rights: ${rights}.` : "";
+    const urlNote = url ? `Source URL: ${url}.` : "";
+
+    switch (style) {
+      case "bibtex": {
+        const key =
+          ins.id.replace(/[^A-Za-z0-9]+/g, "") || "record";
+        const noteBits = [
+          rightsNote,
+          urlNote,
+          `Viewed in the Linear A Research Workbench v${v}, accessed ${date}.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return [
+          `@misc{${prov.script}_${key},`,
+          `  title        = {${escapeBibtexText(`${scriptPrefix} ${ins.id}${site}`)}},`,
+          `  howpublished = {${escapeBibtexText(sourceText)}},`,
+          `  note         = {${escapeBibtexText(noteBits)}}`,
+          "}",
+        ].join("\n");
+      }
+      case "apa": {
+        const tail = [
+          url,
+          rightsNote,
+          `Viewed in the Linear A Research Workbench (v${v}), accessed ${date}.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return `${scriptPrefix} ${ins.id}${site}. In *${sourceText}*. ${tail}`;
+      }
+      case "chicago": {
+        const tail = [
+          url ? `${url}.` : "",
+          rightsNote,
+          `Viewed in the Linear A Research Workbench, version ${v}, accessed ${date}.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return `${scriptPrefix} ${ins.id}${site}. In *${sourceText}*. ${tail}`;
+      }
+      case "mla": {
+        const tail = [
+          url ? `${url}.` : "",
+          rightsNote,
+          `*Linear A Research Workbench*, version ${v}. Accessed ${date}.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return `"${scriptPrefix} ${ins.id}${site}." *${sourceText}*. ${tail}`;
+      }
+    }
+  }
+
+  const link = `https://linearaworkbench.xyz/#/i/${encodeURIComponent(ins.id)}`;
   switch (style) {
     case "bibtex": {
       const key = ins.id.replace(/[^A-Za-z0-9]+/g, "");
@@ -209,6 +383,8 @@ export interface CitationOptions {
   includeYounger: boolean;
   includeSigla: boolean;
   includeWorkbench: boolean;
+  /** Active corpus provenance. When non-bundled, GORILA/mwenge/Younger/SigLA are suppressed in favor of the custom corpus's actual provenance. */
+  corpusProvenance?: CorpusProvenance;
 }
 
 /** Build the formatted citation list as a single string. Each entry is on its
@@ -217,6 +393,11 @@ export interface CitationOptions {
 export function buildCitations(opts: CitationOptions): string {
   const date = opts.snapshotDate || new Date().toISOString().slice(0, 10);
   const parts: string[] = [];
+  if (opts.corpusProvenance && !opts.corpusProvenance.bundled) {
+    parts.push(customCorpusCitation(opts.corpusProvenance, opts.style, date));
+    if (opts.includeWorkbench) parts.push(workbenchCitation(opts.style, date));
+    return parts.join("\n\n");
+  }
   if (opts.includeGorila) parts.push(gorilaCitation(opts.style));
   if (opts.includeMwenge) parts.push(mwengeCitation(opts.style));
   if (opts.includeYounger) parts.push(youngerCitation(opts.style));
@@ -225,7 +406,10 @@ export function buildCitations(opts: CitationOptions): string {
   return parts.join("\n\n");
 }
 
-export const DEFAULT_CITATION_OPTIONS: Omit<CitationOptions, "snapshotDate"> = {
+export const DEFAULT_CITATION_OPTIONS: Omit<
+  CitationOptions,
+  "snapshotDate" | "corpusProvenance"
+> = {
   style: "apa",
   includeGorila: true,
   includeMwenge: true,

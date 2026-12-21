@@ -281,33 +281,47 @@ export default function ArithmeticCheck() {
       <h2>Accounting &amp; Metrology</h2>
       <div className="callout">
         <h4>Quantitative total verification</h4>
-        <p>
-          {scriptProfile.label} accounting tablets list entries (a term or name,
-          sometimes a commodity ideogram, and a quantity) and frequently close
-          with <code>{scriptProfile.totalLabel}</code> ("total")
-          {scriptProfile.grandTotalLabel ? (
-            <>
-              {" "}
-              or <code>{scriptProfile.grandTotalLabel}</code> ("grand total")
-            </>
-          ) : null}
-          . This module parses the decimal numerals and metrological fractions
-          (½, ¾, ¹⁄₁₆ …), sums each tablet's line items, and checks the result
-          against the stated total — flagging where they balance and where they
-          don't. <code>{scriptProfile.deficitLabel}</code> ("deficit / owed")
-          lines are shown but excluded from the sum.
-        </p>
-        <p style={{ marginTop: 6, fontSize: 12 }}>
-          Discrepancies are genuinely interesting: some reflect scribal error,
-          some damaged readings, some unresolved questions about the fraction
-          system. Section boundaries are heuristic (reset at each total). The{" "}
-          <b>{scriptProfile.deficitLabel} reconciliation</b> check then asks
-          whether a deficit line arithmetically explains the account (a gap
-          equal to the {scriptProfile.deficitLabel} amount;{" "}
-          {scriptProfile.totalLabel} + {scriptProfile.deficitLabel} restated as
-          a later total; the per-entry deficits summing to the final{" "}
-          {scriptProfile.deficitLabel}).
-        </p>
+        {scriptProfile.accountingMarkers.total.size > 0 ? (
+          <>
+            <p>
+              {scriptProfile.label} accounting tablets list entries (a term or
+              name, sometimes a commodity ideogram, and a quantity) and
+              frequently close with <code>{scriptProfile.totalLabel}</code>{" "}
+              ("total")
+              {scriptProfile.grandTotalLabel ? (
+                <>
+                  {" "}
+                  or <code>{scriptProfile.grandTotalLabel}</code> ("grand
+                  total")
+                </>
+              ) : null}
+              . This module parses the decimal numerals and metrological
+              fractions (½, ¾, ¹⁄₁₆ …), sums each tablet's line items, and
+              checks the result against the stated total — flagging where they
+              balance and where they don't.{" "}
+              <code>{scriptProfile.deficitLabel}</code> ("deficit / owed") lines
+              are shown but excluded from the sum.
+            </p>
+            <p style={{ marginTop: 6, fontSize: 12 }}>
+              Discrepancies are genuinely interesting: some reflect scribal
+              error, some damaged readings, some unresolved questions about the
+              fraction system. Section boundaries are heuristic (reset at each
+              total). The <b>{scriptProfile.deficitLabel} reconciliation</b>{" "}
+              check then asks whether a deficit line arithmetically explains the
+              account (a gap equal to the {scriptProfile.deficitLabel} amount;{" "}
+              {scriptProfile.totalLabel} + {scriptProfile.deficitLabel} restated
+              as a later total; the per-entry deficits summing to the final{" "}
+              {scriptProfile.deficitLabel}).
+            </p>
+          </>
+        ) : (
+          <p>
+            No script-specific accounting total markers are configured for{" "}
+            <b>{scriptProfile.label}</b>. Automatic total verification applies
+            only to Linear A (<code>KU-RO</code> / <code>PO-TO-KU-RO</code>) and
+            Linear B (<code>TO-SO</code> / <code>O-PE-RO</code>).
+          </p>
+        )}
       </div>
 
       <div className="stat-grid">

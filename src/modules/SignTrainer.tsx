@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { Glyph } from "../components/Glyph";
 
@@ -66,7 +66,12 @@ export default function SignTrainer() {
 
   const card = deck[cardIdx % Math.max(1, deck.length)];
 
+  const mountedRef = useRef(false);
   useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(progress));
     } catch {

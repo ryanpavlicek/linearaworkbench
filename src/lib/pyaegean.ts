@@ -3,7 +3,19 @@
 // (pip install pyaegean) ports this workbench's Linear A analysis layer —
 // same bundled corpus, same query field ids, parity-tested against shared
 // expected values — which is what makes this translation mechanical.
+//
+// Bundled shortcut (`aegean.load("lineara")`) is emitted ONLY when the active
+// corpus is the bundled Linear A dataset (`provenance.bundled === true`). For
+// any custom corpus (including a different Linear A dataset, Linear B,
+// Cypriot, Cypro-Minoan, or an unlabelled array), snippets load the exported
+// JSON via `from_workbench_export("<safe-filename>")` without leaking local
+// filesystem paths, credentials, or URL query strings.
 import type { FilterRow } from "./queryEngine";
+import {
+  BUNDLED_CORPUS_PROVENANCE,
+  defaultExportFilename,
+  type CorpusProvenance,
+} from "./corpusProvenance";
 
 function pyValue(v: unknown): string {
   if (typeof v === "number" && Number.isFinite(v)) return String(v);
@@ -11,12 +23,26 @@ function pyValue(v: unknown): string {
   return JSON.stringify(String(v ?? ""));
 }
 
-/** Python that loads the corpus and fetches one inscription. */
-export function inscriptionSnippet(id: string): string {
+/** Python that loads the active corpus and fetches one inscription. */
+export function inscriptionSnippet(
+  id: string,
+  provenance?: CorpusProvenance,
+): string {
+  const prov = provenance ?? BUNDLED_CORPUS_PROVENANCE;
+  if (prov.bundled) {
+    return [
+      "import aegean",
+      "",
+      'corpus = aegean.load("lineara")',
+      `ins = corpus.get(${JSON.stringify(id)})`,
+      "print(ins.id, ins.meta.site, len(ins.words))",
+    ].join("\n");
+  }
+  const filename = defaultExportFilename(prov);
   return [
-    "import aegean",
+    "from aegean.io.workbench import from_workbench_export",
     "",
-    'corpus = aegean.load("lineara")',
+    `corpus = from_workbench_export(${JSON.stringify(filename)})`,
     `ins = corpus.get(${JSON.stringify(id)})`,
     "print(ins.id, ins.meta.site, len(ins.words))",
   ].join("\n");
@@ -31,7 +57,9 @@ export function inscriptionSnippet(id: string): string {
 export function querySnippet(
   filters: FilterRow[],
   output: "inscriptions" | "words",
+  provenance?: CorpusProvenance,
 ): string {
+  const prov = provenance ?? BUNDLED_CORPUS_PROVENANCE;
   const rows: string[] = [];
   let droppedAnnotation = false;
   filters.forEach((f, i) => {
@@ -45,12 +73,19 @@ export function querySnippet(
     rows.push(`        FilterRow(${args.join(", ")}),`);
   });
 
-  const lines = [
-    "import aegean",
-    "from aegean.analysis import FilterRow",
-    "",
-    'corpus = aegean.load("lineara")',
-  ];
+  const lines = prov.bundled
+    ? [
+        "import aegean",
+        "from aegean.analysis import FilterRow",
+        "",
+        'corpus = aegean.load("lineara")',
+      ]
+    : [
+        "from aegean.analysis import FilterRow",
+        "from aegean.io.workbench import from_workbench_export",
+        "",
+        `corpus = from_workbench_export(${JSON.stringify(defaultExportFilename(prov))})`,
+      ];
   if (droppedAnnotation) {
     lines.push(
       "# 'has-annotation' rows are workbench-local annotations and were omitted.",

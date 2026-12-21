@@ -18,6 +18,23 @@
 import type { Inscription, SignData } from "./types";
 import { safeHref } from "./urlSafety";
 import { parseScriptId, type ScriptId } from "../data/scripts";
+import {
+  sanitizeExportFilename,
+  sanitizeProvenanceText,
+  sanitizePublicUrl,
+} from "./corpusProvenance";
+
+export interface NormalizedCorpusMeta {
+  /** True ONLY when `_meta.bundled === true` (and script is Linear A or omitted). Never inferred from `script === "lineara"`. */
+  bundled: boolean;
+  corpusSource: string | null;
+  datasetId: string | null;
+  datasetName: string | null;
+  edition: string | null;
+  rights: string | null;
+  sourceUrl: string | null;
+  exportFilename: string | null;
+}
 
 export interface NormalizedCorpus {
   inscriptions: Inscription[];
@@ -26,6 +43,20 @@ export interface NormalizedCorpus {
   scriptId?: ScriptId;
   signs?: SignData[];
   phoneticMap?: Record<string, string>;
+  meta: NormalizedCorpusMeta;
+}
+
+function emptyMeta(): NormalizedCorpusMeta {
+  return {
+    bundled: false,
+    corpusSource: null,
+    datasetId: null,
+    datasetName: null,
+    edition: null,
+    rights: null,
+    sourceUrl: null,
+    exportFilename: null,
+  };
 }
 
 function str(v: unknown): string {
@@ -115,11 +146,49 @@ function normalizePhoneticMap(raw: unknown): Record<string, string> | undefined 
   return count > 0 ? out : undefined;
 }
 
+function extractCorpusMeta(
+  meta: Record<string, unknown> | null,
+  scriptId: ScriptId | undefined,
+): NormalizedCorpusMeta {
+  if (!meta) return emptyMeta();
+  const explicitBundled = meta.bundled === true || meta.isBundled === true;
+  // Never infer bundled: true from script === "lineara" alone; also reject
+  // bundled: true if a non-Linear A script was declared.
+  const bundled = explicitBundled && (scriptId === undefined || scriptId === "lineara");
+  return {
+    bundled,
+    corpusSource: sanitizeProvenanceText(
+      meta.corpusSource ?? meta.corpus_source ?? meta.source,
+    ),
+    datasetId: sanitizeProvenanceText(
+      meta.datasetId ??
+        meta.dataset_id ??
+        meta.corpusId ??
+        meta.corpus_id ??
+        (typeof meta.dataset === "string" ? meta.dataset : null),
+    ),
+    datasetName: sanitizeProvenanceText(
+      meta.datasetName ??
+        meta.dataset_name ??
+        meta.corpusName ??
+        meta.corpus_name ??
+        meta.title,
+    ),
+    edition: sanitizeProvenanceText(meta.edition ?? meta.citation),
+    rights: sanitizeProvenanceText(meta.rights ?? meta.license ?? meta.licence),
+    sourceUrl: sanitizePublicUrl(meta.sourceUrl ?? meta.source_url ?? meta.url),
+    exportFilename: sanitizeExportFilename(
+      meta.exportFilename ?? meta.export_filename ?? meta.filename,
+    ),
+  };
+}
+
 /**
  * Normalize untrusted corpus JSON. Throws an Error with a human-readable
  * message when the input isn't usable at all; otherwise returns the
  * normalized inscriptions plus a count of skipped entries and any optional
- * script / sign-inventory / phonetic-map metadata carried by an export envelope.
+ * script / sign-inventory / phonetic-map / provenance metadata carried by an
+ * export envelope.
  */
 export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
   let arr: unknown[];
@@ -127,6 +196,7 @@ export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
   let scriptId: ScriptId | undefined;
   let signs: SignData[] | undefined;
   let phoneticMap: Record<string, string> | undefined;
+  let corpusMeta: NormalizedCorpusMeta = emptyMeta();
 
   if (Array.isArray(raw)) {
     arr = raw;
@@ -145,8 +215,10 @@ export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
     scriptId =
       parseScriptId(meta?.script) ??
       parseScriptId(meta?.scriptId) ??
+      parseScriptId(meta?.script_id) ??
       parseScriptId(obj.script) ??
       undefined;
+    corpusMeta = extractCorpusMeta(meta, scriptId);
     if (Array.isArray(obj.signs)) {
       const parsedSigns = normalizeSignsJson(obj.signs);
       if (parsedSigns.length > 0) signs = parsedSigns;
@@ -212,5 +284,13 @@ export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
       "No usable inscriptions found — every entry lacked an id or any text.",
     );
   }
-  return { inscriptions: out, skipped, source, scriptId, signs, phoneticMap };
+  return {
+    inscriptions: out,
+    skipped,
+    source,
+    scriptId,
+    signs,
+    phoneticMap,
+    meta: corpusMeta,
+  };
 }

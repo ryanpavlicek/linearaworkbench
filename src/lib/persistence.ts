@@ -15,9 +15,31 @@ export function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
+type PersistenceListener = (key: string) => void;
+const listeners = new Set<PersistenceListener>();
+
+/** Subscribe to successful workbench-prefixed localStorage writes/clears. */
+export function onPersistenceWrite(listener: PersistenceListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifyWrite(key: string): void {
+  for (const listener of listeners) {
+    try {
+      listener(key);
+    } catch {
+      // keep storage writes resilient to listener errors
+    }
+  }
+}
+
 export function saveJson<T>(key: string, value: T): boolean {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    notifyWrite(key);
     return true;
   } catch (err) {
     console.warn("localStorage save failed:", err);
@@ -28,6 +50,7 @@ export function saveJson<T>(key: string, value: T): boolean {
 export function clearKey(key: string): void {
   try {
     localStorage.removeItem(PREFIX + key);
+    notifyWrite(key);
   } catch {
     // ignore
   }

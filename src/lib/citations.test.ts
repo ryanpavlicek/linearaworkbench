@@ -7,6 +7,7 @@ import {
   CITATION_STYLE_LABEL,
   type CitationStyle,
 } from "./citations";
+import { makeCustomProvenance } from "./corpusProvenance";
 
 const ALL_STYLES = Object.keys(CITATION_STYLE_LABEL) as CitationStyle[];
 
@@ -138,6 +139,129 @@ describe("buildInscriptionCitation", () => {
       );
       expect(out).toContain("https://linearaworkbench.xyz/#/i/HT13");
       expect(out).not.toContain("\\#");
+    }
+  });
+
+  it("suppresses GORILA/mwenge/hosted permalinks for custom Linear A, Linear B, Cypriot, Cypro-Minoan, and unlabelled corpora", () => {
+    const cases = [
+      {
+        name: "custom Linear A (SigLA)",
+        prov: makeCustomProvenance({
+          script: "lineara",
+          bundled: false,
+          datasetId: "sigla",
+          datasetName: "SigLA: The Signs of Linear A",
+          edition: "Salgarella & Castellan",
+          rights: "CC BY-SA 4.0",
+          sourceUrl: "https://sigla.phis.me/",
+        }),
+        ins: { id: "HT13", site: "Haghia Triada" },
+        expectContain: ["Linear A inscription HT13", "SigLA", "CC BY-SA 4.0"],
+      },
+      {
+        name: "Linear B (DAMOS)",
+        prov: makeCustomProvenance({
+          script: "linearb",
+          datasetId: "damos",
+          datasetName: "DAMOS",
+          corpusSource: "Database of Mycenaean at Oslo",
+          rights: "CC BY-NC-SA 4.0",
+          sourceUrl: "https://damos.hf.uio.no/",
+        }),
+        ins: { id: "PY_Ta_641", site: "Pylos" },
+        expectContain: ["Linear B inscription PY_Ta_641", "DAMOS", "CC BY-NC-SA 4.0"],
+      },
+      {
+        name: "Cypriot Syllabic",
+        prov: makeCustomProvenance({
+          script: "cypriot",
+          datasetName: "ICS Cypriot Syllabic",
+          edition: "Masson (1983)",
+        }),
+        ins: { id: "ICS_217", site: "Idalion" },
+        expectContain: ["Cypriot Syllabic inscription ICS_217", "Masson (1983)"],
+      },
+      {
+        name: "Cypro-Minoan",
+        prov: makeCustomProvenance({
+          script: "cyprominoan",
+          datasetName: "HoChyMin",
+          edition: "Olivier (2007)",
+        }),
+        ins: { id: "ENK_1", site: "Enkomi" },
+        expectContain: ["Cypro-Minoan inscription ENK_1", "Olivier (2007)"],
+      },
+      {
+        name: "unlabelled array",
+        prov: makeCustomProvenance({ script: "custom" }),
+        ins: { id: "X1" },
+        expectContain: ["Inscription X1", "Source unspecified"],
+      },
+    ];
+
+    for (const c of cases) {
+      for (const style of ALL_STYLES) {
+        const out = buildInscriptionCitation(c.ins, style, "2026-07-01", c.prov);
+        expect(out, `${c.name} (${style})`).not.toContain("Godart");
+        expect(out, `${c.name} (${style})`).not.toContain("GORILA");
+        expect(out, `${c.name} (${style})`).not.toContain("cefael.efa.gr");
+        expect(out, `${c.name} (${style})`).not.toContain("linearaworkbench.xyz/#/i/");
+        for (const snippet of c.expectContain) {
+          expect(out, `${c.name} (${style})`).toContain(snippet);
+        }
+        if (style === "bibtex") {
+          expect(out).not.toMatch(/(?<!\\)[#%]/);
+        }
+      }
+
+      // buildCitations also suppresses GORILA/mwenge/Younger/SigLA defaults for custom corpora.
+      const reportCites = buildCitations({
+        ...DEFAULT_CITATION_OPTIONS,
+        style: "apa",
+        snapshotDate: "2026-07-01",
+        corpusProvenance: c.prov,
+      });
+      expect(reportCites).not.toContain("Godart");
+      expect(reportCites).not.toContain("mwenge/lineara.xyz");
+      expect(reportCites).not.toContain("Younger");
+      expect(reportCites).toContain("Pavlicek, R.");
+    }
+  });
+
+  it("never leaks local filesystem paths, credentials, or URL query strings into citations", () => {
+    const hostile = makeCustomProvenance({
+      script: "linearb",
+      corpusSource:
+        "Export from /Users/alice/private/damos.json and C:\\Users\\Alice\\damos.json (https://alice:hunter2@example.org/damos.json?token=secret)",
+      edition: "file:///home/alice/edition.pdf",
+      sourceUrl: "https://bob:pass@example.org/corpus/damos.json?api_key=999#sec",
+      exportFilename: "/Users/alice/private/damos.json",
+    });
+
+    for (const style of ALL_STYLES) {
+      const insCite = buildInscriptionCitation(
+        { id: "PY_1", site: "Pylos" },
+        style,
+        "2026-07-01",
+        hostile,
+      );
+      const listCite = buildCitations({
+        ...DEFAULT_CITATION_OPTIONS,
+        style,
+        snapshotDate: "2026-07-01",
+        corpusProvenance: hostile,
+      });
+      for (const out of [insCite, listCite]) {
+        expect(out).not.toContain("/Users/alice");
+        expect(out).not.toContain("C:\\Users\\Alice");
+        expect(out).not.toContain("file://");
+        expect(out).not.toContain("/home/alice");
+        expect(out).not.toContain("alice:hunter2");
+        expect(out).not.toContain("bob:pass");
+        expect(out).not.toContain("token=secret");
+        expect(out).not.toContain("api_key=999");
+        expect(out).toContain("https://example.org/corpus/damos.json");
+      }
     }
   });
 });

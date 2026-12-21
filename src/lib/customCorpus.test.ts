@@ -135,11 +135,111 @@ describe("schema-v1 export round-trip", () => {
       tabletCategoryOverrides: {},
     });
     // Through JSON, exactly like a saved export file coming back in.
-    const { inscriptions, skipped, source } = normalizeCorpusJson(
+    const { inscriptions, skipped, source, meta } = normalizeCorpusJson(
       JSON.parse(JSON.stringify(exported)),
     );
     expect(source).toBe("export");
     expect(skipped).toBe(0);
     expect(inscriptions).toEqual(subset);
+    expect(meta.bundled).toBe(true);
+  });
+});
+
+describe("custom corpus provenance extraction & sanitization", () => {
+  it("never infers bundled: true from script === 'lineara' alone", () => {
+    const customLinearA = normalizeCorpusJson({
+      _meta: {
+        schemaVersion: 1,
+        script: "lineara",
+        corpusSource: "SigLA: The Signs of Linear A",
+        datasetId: "sigla",
+        datasetName: "SigLA Linear A",
+        edition: "Salgarella & Castellan",
+        rights: "CC BY-SA 4.0",
+        sourceUrl: "https://sigla.phis.me/corpus.json?token=secret",
+        exportFilename: "/Users/alice/private/sigla_export.json",
+      },
+      inscriptions: [{ id: "HT13", words: ["KA-U-DE-TA"] }],
+    });
+    expect(customLinearA.scriptId).toBe("lineara");
+    expect(customLinearA.meta.bundled).toBe(false);
+    expect(customLinearA.meta.corpusSource).toBe("SigLA: The Signs of Linear A");
+    expect(customLinearA.meta.datasetId).toBe("sigla");
+    expect(customLinearA.meta.datasetName).toBe("SigLA Linear A");
+    expect(customLinearA.meta.edition).toBe("Salgarella & Castellan");
+    expect(customLinearA.meta.rights).toBe("CC BY-SA 4.0");
+    // Query string stripped from sourceUrl, local directory stripped from exportFilename.
+    expect(customLinearA.meta.sourceUrl).toBe("https://sigla.phis.me/corpus.json");
+    expect(customLinearA.meta.exportFilename).toBe("sigla_export.json");
+  });
+
+  it("preserves bundled: true only for explicitly bundled Linear A, never for other scripts", () => {
+    const bundled = normalizeCorpusJson({
+      _meta: { schemaVersion: 1, script: "lineara", bundled: true },
+      inscriptions: [{ id: "HT1", words: ["KU-RO"] }],
+    });
+    expect(bundled.meta.bundled).toBe(true);
+
+    for (const script of ["linearb", "cypriot", "cyprominoan"] as const) {
+      const nonLA = normalizeCorpusJson({
+        _meta: {
+          schemaVersion: 1,
+          script,
+          bundled: true, // must be ignored for non-Linear A
+          corpusSource: `Custom ${script} edition`,
+          license: "CC BY 4.0",
+        },
+        inscriptions: [{ id: "DOC1", words: ["PA-SI"] }],
+      });
+      expect(nonLA.scriptId).toBe(script);
+      expect(nonLA.meta.bundled).toBe(false);
+      expect(nonLA.meta.rights).toBe("CC BY 4.0");
+    }
+  });
+
+  it("handles legacy unlabelled arrays with bundled: false and null provenance", () => {
+    const unlabelled = normalizeCorpusJson([{ id: "U1", words: ["A-B"] }]);
+    expect(unlabelled.source).toBe("array");
+    expect(unlabelled.scriptId).toBeUndefined();
+    expect(unlabelled.meta).toEqual({
+      bundled: false,
+      corpusSource: null,
+      datasetId: null,
+      datasetName: null,
+      edition: null,
+      rights: null,
+      sourceUrl: null,
+      exportFilename: null,
+    });
+  });
+
+  it("strips local filesystem paths, credentials, and URL query strings from _meta fields", () => {
+    const parsed = normalizeCorpusJson({
+      _meta: {
+        schemaVersion: 1,
+        script: "cyprominoan",
+        corpusSource:
+          "Loaded from /Users/alice/secret/cm.json and C:\\Users\\Alice\\cm.json (https://user:pass@example.org/cm.json?api_key=xyz)",
+        edition: "file:///home/bob/private/editions.json",
+        datasetName: "../private/dataset",
+        sourceUrl: "https://alice:secret@example.org/data/cm.json?token=abc#top",
+        exportFilename: "C:\\Users\\Alice\\Documents\\cm_tablets.json",
+      },
+      inscriptions: [{ id: "ENK1", words: ["CM001-CM002"] }],
+    });
+    const serialized = JSON.stringify(parsed.meta);
+    expect(serialized).not.toContain("/Users/alice");
+    expect(serialized).not.toContain("C:\\Users\\Alice");
+    expect(serialized).not.toContain("file://");
+    expect(serialized).not.toContain("/home/bob");
+    expect(serialized).not.toContain("user:pass");
+    expect(serialized).not.toContain("alice:secret");
+    expect(serialized).not.toContain("api_key");
+    expect(serialized).not.toContain("token=abc");
+    expect(serialized).not.toContain("../private");
+    expect(parsed.meta.sourceUrl).toBe("https://example.org/data/cm.json");
+    expect(parsed.meta.exportFilename).toBe("cm_tablets.json");
+    expect(parsed.meta.edition).toBeNull();
+    expect(parsed.meta.datasetName).toBeNull();
   });
 });

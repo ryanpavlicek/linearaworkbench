@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { InscriptionLink } from "../components/InscriptionLink";
 import { WordToken } from "../components/WordToken";
@@ -35,6 +35,7 @@ export default function QueryBuilder() {
   const inscriptions = useWorkbench((s) => s.corpus.inscriptions);
   const wordIndex = useWorkbench((s) => s.corpus.wordIndex);
   const annotations = useWorkbench((s) => s.annotations);
+  const corpusProvenance = useWorkbench((s) => s.corpusProvenance);
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
   const createCollectionWithItems = useWorkbench(
     (s) => s.createCollectionWithItems,
@@ -63,7 +64,12 @@ export default function QueryBuilder() {
   const [collectionPromptOpen, setCollectionPromptOpen] = useState(false);
   const [collectionName, setCollectionName] = useState("");
 
+  const savedQueriesMountedRef = useRef(false);
   useEffect(() => {
+    if (!savedQueriesMountedRef.current) {
+      savedQueriesMountedRef.current = true;
+      return;
+    }
     saveJson(KEYS.savedQueries, savedQueries);
   }, [savedQueries]);
 
@@ -620,9 +626,13 @@ export default function QueryBuilder() {
           </button>
           <button
             className="btn btn-outline btn-sm"
-            title="Copy this query as runnable pyaegean code — the Python toolkit that ports this workbench's analysis (pip install pyaegean)"
+            title={
+              corpusProvenance.bundled
+                ? "Copy this query as runnable pyaegean code — the Python toolkit that ports this workbench's analysis (pip install pyaegean)"
+                : "Copy this query as runnable pyaegean code loading your exported custom corpus JSON via from_workbench_export"
+            }
             onClick={() => {
-              const code = querySnippet(filters, output);
+              const code = querySnippet(filters, output, corpusProvenance);
               if (!navigator.clipboard) {
                 toast("Copying needs a secure (https) context", "error");
                 return;

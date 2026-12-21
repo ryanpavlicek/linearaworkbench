@@ -26,6 +26,7 @@ export function TopBar({
   const loaded = useWorkbench((s) => s.loaded);
   const corpus = useWorkbench((s) => s.corpus);
   const corpusSource = useWorkbench((s) => s.corpusSource);
+  const corpusProvenance = useWorkbench((s) => s.corpusProvenance);
   const scriptId = useWorkbench((s) => s.scriptId);
   const annotations = useWorkbench((s) => s.annotations);
   const theme = useWorkbench((s) => s.settings.theme ?? "dark");
@@ -58,11 +59,11 @@ export function TopBar({
             {scriptProfile.label}
           </span>
         )}
-        {corpusSource && (
+        {!corpusProvenance.bundled && (
           <span
             className="tag tag-domain"
             style={{ marginLeft: 8, fontSize: 9 }}
-            title={`Browsing a custom corpus (${corpusSource}). Reload without ?corpus= to return to the bundled corpus.`}
+            title={`Browsing a custom corpus${corpusSource ? ` (${corpusSource})` : ""}. Reload without ?corpus= to return to the bundled corpus.`}
           >
             custom corpus
           </span>
@@ -173,16 +174,29 @@ export function TopBar({
           <HelpCircle size={15} aria-hidden="true" />
         </button>
 
-        <a
-          className="btn btn-sm btn-ghost"
-          href="https://github.com/mwenge/lineara.xyz"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Upstream transcription repository (mwenge/lineara.xyz)"
-        >
-          <span>Corpus</span>
-          <ExternalLink size={12} aria-hidden="true" />
-        </a>
+        {corpusProvenance.bundled ? (
+          <a
+            className="btn btn-sm btn-ghost"
+            href="https://github.com/mwenge/lineara.xyz"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Upstream transcription repository (mwenge/lineara.xyz)"
+          >
+            <span>Corpus</span>
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        ) : corpusProvenance.sourceUrl ? (
+          <a
+            className="btn btn-sm btn-ghost"
+            href={corpusProvenance.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Custom corpus source"
+          >
+            <span>Source</span>
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        ) : null}
       </div>
     </header>
   );

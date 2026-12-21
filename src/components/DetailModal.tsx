@@ -32,13 +32,7 @@ import { CiteButton } from "./CiteButton";
 import { WhatLinksHere } from "./WhatLinksHere";
 import { inscriptionSnippet } from "../lib/pyaegean";
 import { CommentaryPanel } from "./CommentaryPanel";
-import {
-  buildInscriptionExport,
-  SCHEMA_VERSION,
-  TOOL_NAME,
-  TOOL_REPO,
-  METHODOLOGY_URL,
-} from "../lib/corpusExport";
+import { buildSingleInscriptionExport } from "../lib/corpusExport";
 
 // Images in the corpus are relative paths like "images/HT1-Facsimile.jpg".
 // Resolve them through the shared upstream-asset helper which points at
@@ -91,9 +85,13 @@ function WordDetailBody({ word }: { word: string }) {
   const byId = useWorkbench((s) => s.corpus.byId);
   const wordIndex = useWorkbench((s) => s.corpus.wordIndex);
   const signsByLabel = useWorkbench((s) => s.corpus.signsByLabel);
+  const corpusProvenance = useWorkbench((s) => s.corpusProvenance);
   const hypothesis = useWorkbench((s) => s.hypothesis);
   const close = useWorkbench((s) => s.closeDetail);
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
+  const showSiglaSignLink =
+    corpusProvenance.bundled ||
+    corpusProvenance.datasetId?.toLowerCase() === "sigla";
 
   // Graphotactic surprisal of this word against the whole corpus —
   // leave-one-out, percentile-ranked among multi-sign words. Cheap enough
@@ -284,22 +282,24 @@ function WordDetailBody({ word }: { word: string }) {
                     /{data.phonetic}/
                   </span>
                 )}
-                <a
-                  href={siglaSignListUrl(sign)}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={`Open SigLA's sign list and scroll to ${sign} — per-scribe variant drawings`}
-                  style={{
-                    font: "9px var(--sans)",
-                    color: "var(--text-dim)",
-                    textDecoration: "none",
-                    border: "1px solid var(--border)",
-                    borderRadius: 3,
-                    padding: "1px 4px",
-                  }}
-                >
-                  SigLA ↗
-                </a>
+                {showSiglaSignLink && (
+                  <a
+                    href={siglaSignListUrl(sign)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`Open SigLA's sign list and scroll to ${sign} — per-scribe variant drawings`}
+                    style={{
+                      font: "9px var(--sans)",
+                      color: "var(--text-dim)",
+                      textDecoration: "none",
+                      border: "1px solid var(--border)",
+                      borderRadius: 3,
+                      padding: "1px 4px",
+                    }}
+                  >
+                    SigLA ↗
+                  </a>
+                )}
               </div>
             );
           })}
@@ -482,6 +482,8 @@ function InscriptionNavigator({ id }: { id: string }) {
 function InscriptionDetailBody({ id }: { id: string }) {
   const ins = useWorkbench((s) => s.corpus.byId.get(id));
   const wordIndex = useWorkbench((s) => s.corpus.wordIndex);
+  const scriptId = useWorkbench((s) => s.scriptId);
+  const corpusProvenance = useWorkbench((s) => s.corpusProvenance);
   const close = useWorkbench((s) => s.closeDetail);
   // For the per-inscription JSON export — same builder the bulk export uses,
   // so the schema is identical. Includes the researcher's annotations,
@@ -500,32 +502,24 @@ function InscriptionDetailBody({ id }: { id: string }) {
 
   if (!ins) return null;
 
+  const isBundled = corpusProvenance.bundled;
+  const showSiglaLink =
+    isBundled || corpusProvenance.datasetId?.toLowerCase() === "sigla";
+
   function exportJson() {
     if (!ins) return;
-    const record = buildInscriptionExport(ins, {
+    const wrapped = buildSingleInscriptionExport(ins, {
       includeUserState: true,
       annotations,
       collections,
       pins,
       tabletCategoryOverrides: tabletCategories,
+      scriptId,
+      provenance: corpusProvenance,
     });
-    const wrapped = {
-      _meta: {
-        exportedAt: new Date().toISOString(),
-        tool: TOOL_NAME,
-        toolRepo: TOOL_REPO,
-        methodologyUrl: METHODOLOGY_URL,
-        schemaVersion: SCHEMA_VERSION,
-        inscriptionCount: 1,
-        notes: [
-          "Single-inscription export. Same schema as the full corpus export — `inscriptions[]` is just length 1 here.",
-          "`derived.tabletStructureCategory` reflects any researcher override; `userState` carries annotations / collections / pin state at export time.",
-        ],
-      },
-      inscriptions: [record],
-    };
+    const prefix = scriptId === "lineara" ? "linear_a" : scriptId;
     downloadFile(
-      `linear_a_${ins.id.replace(/[^A-Za-z0-9]+/g, "_")}.json`,
+      `${prefix}_${ins.id.replace(/[^A-Za-z0-9]+/g, "_")}.json`,
       JSON.stringify(wrapped, null, 2),
       "application/json",
     );
@@ -575,31 +569,35 @@ function InscriptionDetailBody({ id }: { id: string }) {
           }}
         >
           <InscriptionNavigator id={ins.id} />
-          <a
-            className="btn btn-outline btn-sm"
-            href={commentaryUrl(ins.id)}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Open the bundled commentary file in a standalone tab. The same commentary is also rendered inline below."
-          >
-            <span>Commentary</span>
-            <ArrowUpRight size={12} aria-hidden="true" />
-          </a>
-          <a
-            className="btn btn-outline btn-sm"
-            href={siglaUrl(ins.id)}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Open the paleographic record for this inscription on SigLA (signs of Linear A — per-scribe sign drawings)"
-          >
-            <span>Paleography</span>
-            <ArrowUpRight size={12} aria-hidden="true" />
-          </a>
+          {isBundled && (
+            <a
+              className="btn btn-outline btn-sm"
+              href={commentaryUrl(ins.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open the bundled commentary file in a standalone tab. The same commentary is also rendered inline below."
+            >
+              <span>Commentary</span>
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+          )}
+          {showSiglaLink && (
+            <a
+              className="btn btn-outline btn-sm"
+              href={siglaUrl(ins.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open the paleographic record for this inscription on SigLA (signs of Linear A — per-scribe sign drawings)"
+            >
+              <span>Paleography</span>
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+          )}
           <button
             type="button"
             className="btn btn-outline btn-sm"
             onClick={exportJson}
-            title="Download this inscription as structured JSON — all canonical metadata, the workbench's derived analyses (tablet-structure category, accounting balance check), and your annotations / collection memberships / pin state. Same schema as Data Export › Full corpus JSON."
+            title="Download this inscription as structured JSON — all canonical metadata, script-aware derived analyses, corpus provenance, and your annotations / collection memberships / pin state. Same schema as Data Export › Full corpus JSON."
           >
             <Download size={12} aria-hidden="true" />
             <span>JSON</span>
@@ -608,16 +606,22 @@ function InscriptionDetailBody({ id }: { id: string }) {
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            title="Copy a pyaegean snippet that loads this inscription in Python (pip install pyaegean — the toolkit that ports this workbench's analysis)"
+            title={
+              isBundled
+                ? "Copy a pyaegean snippet that loads this inscription in Python (pip install pyaegean — the toolkit that ports this workbench's analysis)"
+                : "Copy a pyaegean snippet that loads this custom-corpus inscription from a workbench JSON export"
+            }
             onClick={() => {
               if (!navigator.clipboard) {
                 toast("Copying needs a secure (https) context", "error");
                 return;
               }
-              navigator.clipboard.writeText(inscriptionSnippet(ins.id)).then(
-                () => toast("pyaegean snippet copied"),
-                () => toast("Couldn't copy the snippet", "error"),
-              );
+              navigator.clipboard
+                .writeText(inscriptionSnippet(ins.id, corpusProvenance))
+                .then(
+                  () => toast("pyaegean snippet copied"),
+                  () => toast("Couldn't copy the snippet", "error"),
+                );
             }}
           >
             <Code2 size={12} aria-hidden="true" />
@@ -670,7 +674,11 @@ function InscriptionDetailBody({ id }: { id: string }) {
               onClick={() => setShowGlosses((g) => !g)}
               title="Toggle transliteration vs. English glosses"
             >
-              {showGlosses ? "Show GORILA" : "Show English"}
+              {showGlosses
+                ? isBundled
+                  ? "Show GORILA"
+                  : "Show transliteration"
+                : "Show English"}
             </button>
           )}
         </div>
@@ -693,7 +701,11 @@ function InscriptionDetailBody({ id }: { id: string }) {
                         font: "italic 12px var(--serif)",
                         color: "var(--gn)",
                       }}
-                      title={`GORILA: ${orig}`}
+                      title={
+                        isBundled
+                          ? `GORILA: ${orig}`
+                          : `Transliteration: ${orig}`
+                      }
                     >
                       {t.replace(/^"|"$/g, "")}
                     </span>
@@ -826,7 +838,7 @@ function InscriptionDetailBody({ id }: { id: string }) {
 
         <WhatLinksHere inscriptionId={ins.id} />
 
-        <CommentaryPanel inscriptionId={ins.id} />
+        {isBundled && <CommentaryPanel inscriptionId={ins.id} />}
 
         <AnnotationEditor target={{ kind: "inscription", value: ins.id }} />
       </div>

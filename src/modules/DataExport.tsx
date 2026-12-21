@@ -258,6 +258,7 @@ export default function DataExport() {
 
   // ── Full corpus JSON (structured export for downstream pipelines) ─────────
   const scriptId = useWorkbench((s) => s.scriptId);
+  const corpusProvenance = useWorkbench((s) => s.corpusProvenance);
   function fullCorpusJson() {
     const data = buildCorpusExport(
       scoped.inscriptions,
@@ -271,6 +272,7 @@ export default function DataExport() {
         includeWordFrequencies: includeWordFreq,
         hypothesis: hyp,
         scriptId,
+        provenance: corpusProvenance,
         annotations,
         collections,
         pins,
@@ -369,6 +371,13 @@ export default function DataExport() {
   function doRestore(mode: RestoreMode) {
     if (!pending) return;
     const r = applyBackup(pending, mode);
+    if (!r.ok && r.applied === 0) {
+      toast(
+        r.error ?? "Restore failed — existing browser data was preserved.",
+        "error",
+      );
+      return;
+    }
     setPending(null);
     toast(
       `Restored ${r.applied} keys${mode === "replace" ? ` (replaced ${r.cleared})` : ""}. Reloading…`,
