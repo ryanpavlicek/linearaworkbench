@@ -4,6 +4,13 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 2.1.2 — 2026-12-22
+
+### Query Engine, Custom Corpus Parity & Storage Stability
+- **StrictMode-safe mount initialization** (`src/lib/persistence.ts`, `src/modules/QueryBuilder.tsx`, `src/modules/ResearchReport.tsx`, `src/modules/SignTrainer.tsx`, `src/components/Sidebar.tsx`): prevented initial mount effects from writing unchanged defaults back to `localStorage` under React 18 StrictMode so local workspace sync stays idle until the user edits state.
+- **Neutral blank and whitespace query filters** (`src/lib/queryEngine.ts`): treated empty, whitespace-only, and negated blank filter rows as neutral across all query fields, matching `pyaegean` corpus query semantics.
+- **Lossless empty-text custom corpus import** (`src/lib/customCorpus.ts`): preserved empty-word inscription records with clean empty `lines` arrays during custom corpus import and `pyaegean` round-trip exports.
+
 ## 2.1.1 — 2026-12-21
 
 ### Local State Synchronization & Backup Safety

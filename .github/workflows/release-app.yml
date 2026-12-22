@@ -86,4 +86,5 @@ jobs:
         run: |
           notes="The built Linear A Research Workbench (static site, relative asset paths, self-hosted fonts, corpus + commentary + static data API included; the facsimile-image and GORILA-PDF mirrors are excluded — pyaegean serves the imagery from its own cached lineara-images asset). Fetched (not re-hosted) by pyaegean's \`aegean workbench\` command."
           gh release create "$TAG" workbench-app.tar.gz \
+            --latest=false \
             --title "Workbench app build" --notes "$notes"
