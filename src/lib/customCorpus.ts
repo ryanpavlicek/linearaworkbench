@@ -234,7 +234,11 @@ export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
   const seen = new Set<string>();
   let skipped = 0;
   for (const entry of arr) {
-    const r = (entry ?? {}) as Record<string, unknown>;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      skipped++;
+      continue;
+    }
+    const r = entry as Record<string, unknown>;
     const id = typeof r.id === "string" && r.id.trim() ? r.id.trim() : null;
     if (!id || seen.has(id)) {
       skipped++;
@@ -242,11 +246,10 @@ export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
     }
     const lines = linesOf(r.lines);
     const words = strArray(r.words);
-    const finalWords = words.length > 0 ? words : lines.flat();
-    if (finalWords.length === 0 && !str(r.transcription)) {
-      skipped++;
-      continue;
-    }
+    // When `lines` carries tokens, derive `words` from `lines.flat()` so the
+    // structured line layout and flat word list never contradict each other
+    // (matching pyaegean's `io/workbench.py`).
+    const finalWords = lines.length > 0 ? lines.flat() : words;
     seen.add(id);
     // The schema-v1 export nests imagery under an `images` object
     // (facsimile/photograph/rights/rightsUrl); the legacy array shape
@@ -267,7 +270,8 @@ export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
       name: str(r.name) || id,
       words: finalWords,
       translations: alignTranslations(r.translations, finalWords.length),
-      lines: lines.length > 0 ? lines : [finalWords],
+      lines:
+        lines.length > 0 ? lines : finalWords.length > 0 ? [finalWords] : [],
       glyphs: str(r.glyphs),
       transcription: str(r.transcription),
       facsimileImages: img
@@ -281,7 +285,7 @@ export function normalizeCorpusJson(raw: unknown): NormalizedCorpus {
 
   if (out.length === 0) {
     throw new Error(
-      "No usable inscriptions found — every entry lacked an id or any text.",
+      "No usable inscriptions found — every entry lacked a valid id.",
     );
   }
   return {

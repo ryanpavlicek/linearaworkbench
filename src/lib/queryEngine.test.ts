@@ -8,6 +8,7 @@ import {
   type FilterRow,
 } from "./queryEngine";
 import type { Inscription, WordEntry } from "./types";
+import { realCorpus } from "../test/corpusFixture";
 
 function ins(
   id: string,
@@ -191,6 +192,190 @@ describe("evalQuery", () => {
     // PA-I-TO appears in 2 matched inscriptions, KU-NE-RO in 1 → sorted desc.
     expect(words[0][0]).toBe("PA-I-TO");
     expect(words[0][1]).toBe(2);
+  });
+});
+
+describe("evalQuery — neutral/blank/whitespace filters on the full 1,721-inscription corpus", () => {
+  const { inscriptions: realInscriptions } = realCorpus();
+  const realWordIndex = new Map<string, WordEntry>();
+  const realCooccur = new Map<string, Set<string>>();
+  for (const doc of realInscriptions) {
+    const hyphenated = doc.words.filter((w) => w.includes("-"));
+    const seenInDoc = new Set<string>();
+    for (const w of hyphenated) {
+      if (seenInDoc.has(w)) continue;
+      seenInDoc.add(w);
+      const entry = realWordIndex.get(w) ?? {
+        count: 0,
+        inscriptionIds: [],
+        sites: new Set<string>(),
+      };
+      entry.count++;
+      entry.inscriptionIds.push(doc.id);
+      if (doc.site) entry.sites.add(doc.site);
+      realWordIndex.set(w, entry);
+    }
+    for (const w of hyphenated) {
+      let peers = realCooccur.get(w);
+      if (!peers) {
+        peers = new Set();
+        realCooccur.set(w, peers);
+      }
+      for (const other of hyphenated) if (other !== w) peers.add(other);
+    }
+  }
+
+  it("keeps all 1,721 inscriptions for no filters, blank/whitespace/negated word-scope rows, and negated blank inscription rows", () => {
+    const baseline = evalQuery(
+      [],
+      "inscriptions",
+      realInscriptions,
+      realWordIndex,
+      new Set(),
+      realCooccur,
+    );
+    expect(baseline.inscriptions).toHaveLength(1721);
+
+    const neutralCases: FilterRow[][] = [
+      [row("word-prefix", "")],
+      [row("word-prefix", "", { negate: true })],
+      [row("word-prefix", "   ")],
+      [row("word-prefix", " \t ", { negate: true })],
+      [row("word-contains", "")],
+      [row("word-contains", "   ")],
+      [row("word-suffix", "")],
+      [row("word-contains-sign", "  ")],
+      [row("word-cooccurs-with", "")],
+      [row("word-sign-pattern", "   ")],
+      [row("word-min-syllables", "")],
+      [row("word-max-syllables", "  ")],
+      [row("word-min-syllables", Number.NaN)],
+      [row("id-contains", "", { negate: true })],
+      [row("id-contains", "   ", { negate: true })],
+      [
+        row("id-contains", "", { negate: true }),
+        row("word-prefix", "  ", { connector: "and", negate: true }),
+      ],
+    ];
+
+    for (const filters of neutralCases) {
+      const res = evalQuery(
+        filters,
+        "inscriptions",
+        realInscriptions,
+        realWordIndex,
+        new Set(),
+        realCooccur,
+      );
+      expect(res.inscriptions).toHaveLength(1721);
+    }
+  });
+
+  it("produces identical word-mode results for neutral word/inscription rows and no filters", () => {
+    const baselineWords = evalQuery(
+      [],
+      "words",
+      realInscriptions,
+      realWordIndex,
+      new Set(),
+      realCooccur,
+    ).words;
+    expect(baselineWords.length).toBeGreaterThan(0);
+
+    for (const filters of [
+      [row("word-prefix", "")],
+      [row("word-prefix", "", { negate: true })],
+      [row("word-prefix", "   ")],
+      [row("id-contains", "", { negate: true })],
+    ]) {
+      const res = evalQuery(
+        filters,
+        "words",
+        realInscriptions,
+        realWordIndex,
+        new Set(),
+        realCooccur,
+      );
+      expect(res.words).toEqual(baselineWords);
+    }
+  });
+
+  it("applies populated word/inscription filters, whitespace trimming, and OR/NOT combos consistently", () => {
+    const kuClean = evalQuery(
+      [row("word-prefix", "KU")],
+      "inscriptions",
+      realInscriptions,
+      realWordIndex,
+      new Set(),
+      realCooccur,
+    );
+    const kuPadded = evalQuery(
+      [row("word-prefix", "  ku  ")],
+      "inscriptions",
+      realInscriptions,
+      realWordIndex,
+      new Set(),
+      realCooccur,
+    );
+    expect(kuClean.inscriptions.length).toBeGreaterThan(0);
+    expect(kuClean.inscriptions.length).toBeLessThan(559);
+    expect(kuPadded.inscriptions.map((i) => i.id)).toEqual(
+      kuClean.inscriptions.map((i) => i.id),
+    );
+
+    // Mixing a neutral blank row before OR or after AND NOT must not distort results.
+    const blankOrKu = evalQuery(
+      [
+        row("word-suffix", "   "),
+        row("word-prefix", "KU", { connector: "or" }),
+      ],
+      "inscriptions",
+      realInscriptions,
+      realWordIndex,
+      new Set(),
+      realCooccur,
+    );
+    expect(blankOrKu.inscriptions.map((i) => i.id)).toEqual(
+      kuClean.inscriptions.map((i) => i.id),
+    );
+
+    const kuAndNotBlank = evalQuery(
+      [
+        row("word-prefix", "KU"),
+        row("word-contains", "", { connector: "and", negate: true }),
+      ],
+      "inscriptions",
+      realInscriptions,
+      realWordIndex,
+      new Set(),
+      realCooccur,
+    );
+    expect(kuAndNotBlank.inscriptions.map((i) => i.id)).toEqual(
+      kuClean.inscriptions.map((i) => i.id),
+    );
+
+    // Populated OR + NOT combo narrows accurately.
+    const kuOrRoNotKuRo = evalQuery(
+      [
+        row("word-prefix", "KU"),
+        row("word-suffix", "RO", { connector: "or" }),
+        row("word-contains", "KU-RO", { connector: "and", negate: true }),
+      ],
+      "words",
+      realInscriptions,
+      realWordIndex,
+      new Set(),
+      realCooccur,
+    );
+    expect(kuOrRoNotKuRo.words.length).toBeGreaterThan(0);
+    expect(kuOrRoNotKuRo.words.some(([w]) => w === "KU-RO")).toBe(false);
+    expect(
+      kuOrRoNotKuRo.words.every(
+        ([w]) =>
+          (w.toUpperCase().startsWith("KU") || w.toUpperCase().endsWith("RO")) &&
+          !w.toUpperCase().includes("KU-RO"),
+      ),
+    ).toBe(true);
   });
 });
 

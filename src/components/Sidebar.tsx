@@ -19,13 +19,11 @@ export function Sidebar() {
   const needle = filter.trim().toLowerCase();
 
   function toggleGroup(group: string) {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(group)) next.delete(group);
-      else next.add(group);
-      saveJson(KEYS.sidebarCollapsed, [...next]);
-      return next;
-    });
+    const next = new Set(collapsed);
+    if (next.has(group)) next.delete(group);
+    else next.add(group);
+    setCollapsed(next);
+    saveJson(KEYS.sidebarCollapsed, [...next]);
   }
 
   return (

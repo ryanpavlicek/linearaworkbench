@@ -71,4 +71,5 @@ export const KEYS = {
   reportLayout: "report-layout",
   notes: "notes",
   activeModule: "active-module",
+  signTrainer: "sign-trainer",
 } as const;

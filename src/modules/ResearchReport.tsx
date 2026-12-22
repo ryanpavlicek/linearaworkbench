@@ -1006,12 +1006,10 @@ export default function ResearchReport() {
   });
   const [busy, setBusy] = useState(false);
 
-  const cfgMountedRef = useRef(false);
+  const lastSavedCfgRef = useRef(cfg);
   useEffect(() => {
-    if (!cfgMountedRef.current) {
-      cfgMountedRef.current = true;
-      return;
-    }
+    if (Object.is(lastSavedCfgRef.current, cfg)) return;
+    lastSavedCfgRef.current = cfg;
     saveJson(KEYS.reportLayout, cfg);
   }, [cfg]);
 

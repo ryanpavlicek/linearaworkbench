@@ -48,16 +48,59 @@ describe("normalizeCorpusJson", () => {
     expect(inscriptions[1].translations).toEqual(["one"]);
   });
 
-  it("skips entries without an id, without text, or with a duplicate id", () => {
+  it("keeps empty-text records with a valid id while skipping non-objects, missing/blank ids, and duplicates", () => {
     const { inscriptions, skipped } = normalizeCorpusJson([
       { id: "X1", words: ["A"] },
+      null, // non-object
+      "bad-entry", // non-object
+      ["array-entry"], // non-object
       { words: ["B"] }, // no id
+      { id: "   ", words: ["B"] }, // blank id
       { id: "X1", words: ["C"] }, // duplicate
-      { id: "X3" }, // no text at all
-      { id: "X4", transcription: "A-B" }, // transcription alone is enough
+      { id: "X3", site: "Haghia Triada", images: ["photo.jpg"] }, // empty text with metadata
+      { id: "X4", transcription: "A-B" }, // transcription alone
     ]);
-    expect(inscriptions.map((i) => i.id)).toEqual(["X1", "X4"]);
-    expect(skipped).toBe(3);
+    expect(inscriptions.map((i) => i.id)).toEqual(["X1", "X3", "X4"]);
+    expect(skipped).toBe(6);
+    const emptyRec = inscriptions.find((i) => i.id === "X3")!;
+    expect(emptyRec.words).toEqual([]);
+    expect(emptyRec.lines).toEqual([]);
+    expect(emptyRec.translations).toEqual([]);
+    expect(emptyRec.site).toBe("Haghia Triada");
+    expect(emptyRec.images).toEqual(["photo.jpg"]);
+  });
+
+  it("resolves conflicting words and non-empty lines cleanly to lines.flat()", () => {
+    const { inscriptions, skipped } = normalizeCorpusJson([
+      {
+        id: "CONFLICT1",
+        words: ["STALE-A", "STALE-B"],
+        lines: [["KU-RO", "10"], ["PA-I-TO"]],
+        translations: ["total", "ten", "Phaistos", "extra"],
+      },
+      {
+        id: "EMPTY-LINES",
+        words: ["A-B", "C-D"],
+        lines: [[], []],
+      },
+      {
+        id: "NO-TEXT",
+        words: [],
+        lines: [],
+      },
+    ]);
+    expect(skipped).toBe(0);
+    expect(inscriptions[0].words).toEqual(["KU-RO", "10", "PA-I-TO"]);
+    expect(inscriptions[0].lines).toEqual([["KU-RO", "10"], ["PA-I-TO"]]);
+    expect(inscriptions[0].translations).toEqual(["total", "ten", "Phaistos"]);
+
+    // Empty `lines` falls back to `words`.
+    expect(inscriptions[1].words).toEqual(["A-B", "C-D"]);
+    expect(inscriptions[1].lines).toEqual([["A-B", "C-D"]]);
+
+    // Empty `lines` + empty `words` keeps `lines: []` rather than `[[]]`.
+    expect(inscriptions[2].words).toEqual([]);
+    expect(inscriptions[2].lines).toEqual([]);
   });
 
   it("rejects input that isn't a corpus at all", () => {
@@ -100,23 +143,55 @@ describe("normalizeCorpusJson", () => {
     expect(ins.imageRights).toBe("© École Française d'Athènes");
     expect(ins.imageRightsURL).toBe("papers/GORILA-Vol1.pdf#page=38");
   });
+
+  it("preserves all 1,721 records from public/corpus/inscriptions.json with zero skips, including the 9 empty-text records and their media", () => {
+    const rawBundled = realCorpus().inscriptions;
+    expect(rawBundled).toHaveLength(1721);
+
+    const { inscriptions, skipped, source } = normalizeCorpusJson(rawBundled);
+    expect(source).toBe("array");
+    expect(skipped).toBe(0);
+    expect(inscriptions).toHaveLength(1721);
+
+    const byId = new Map(inscriptions.map((i) => [i.id, i]));
+    const rawById = new Map(rawBundled.map((i) => [i.id, i]));
+    const previouslyDropped = [
+      "HTWc3023",
+      "MOZb2?",
+      "MOZb3?",
+      "PETSWc",
+      "ZAZb39",
+      "KNsceau",
+      "KE6",
+      "ZOZa1",
+      "KNZg58",
+    ];
+    for (const id of previouslyDropped) {
+      const normalized = byId.get(id);
+      const original = rawById.get(id)!;
+      expect(normalized, `expected ${id} to be preserved`).toBeDefined();
+      expect(normalized!.site).toBe(original.site);
+      expect(normalized!.support).toBe(original.support);
+      expect(normalized!.images).toEqual(original.images);
+      expect(normalized!.facsimileImages).toEqual(original.facsimileImages);
+      expect(normalized!.words).toEqual([]);
+      expect(normalized!.lines).toEqual([]);
+    }
+  });
 });
 
 describe("schema-v1 export round-trip", () => {
-  it("re-imports the workbench's own export losslessly", () => {
-    // A real bundled-corpus subset, restricted to entries the normalizer
-    // keeps verbatim (it substitutes [words] for an empty `lines`).
-    const subset = realCorpus()
-      .inscriptions.filter((i) => i.words.length > 0 && i.lines.length > 0)
-      .slice(0, 60);
-    expect(subset).toHaveLength(60);
-    // The subset must actually exercise the fields that used to drop.
-    expect(subset.some((i) => i.context !== "")).toBe(true);
-    expect(subset.some((i) => i.facsimileImages.length > 0)).toBe(true);
-    expect(subset.some((i) => i.images.length > 0)).toBe(true);
-    expect(subset.some((i) => i.imageRights !== "")).toBe(true);
+  it("re-imports the workbench's own full-corpus export losslessly", () => {
+    const all = realCorpus().inscriptions;
+    expect(all).toHaveLength(1721);
+    // Confirm the full corpus exercises metadata, imagery, and empty-text records.
+    expect(all.some((i) => i.context !== "")).toBe(true);
+    expect(all.some((i) => i.facsimileImages.length > 0)).toBe(true);
+    expect(all.some((i) => i.images.length > 0)).toBe(true);
+    expect(all.some((i) => i.imageRights !== "")).toBe(true);
+    expect(all.some((i) => i.words.length === 0 && !i.transcription)).toBe(true);
 
-    const exported = buildCorpusExport(subset, [], new Map(), {
+    const exported = buildCorpusExport(all, [], new Map(), {
       scope: {
         site: null,
         period: null,
@@ -124,7 +199,7 @@ describe("schema-v1 export round-trip", () => {
         support: null,
         collectionId: null,
       },
-      scopeSummary: "round-trip subset",
+      scopeSummary: "full round-trip",
       includeUserState: false,
       includeSigns: false,
       includeWordFrequencies: false,
@@ -140,7 +215,10 @@ describe("schema-v1 export round-trip", () => {
     );
     expect(source).toBe("export");
     expect(skipped).toBe(0);
-    expect(inscriptions).toEqual(subset);
+    expect(inscriptions).toHaveLength(1721);
+    expect(inscriptions).toEqual(
+      all.map((i) => ({ ...i, site: i.site || "Unknown" })),
+    );
     expect(meta.bundled).toBe(true);
   });
 });

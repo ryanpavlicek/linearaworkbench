@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { InscriptionLink } from "../components/InscriptionLink";
 import { WordToken } from "../components/WordToken";
@@ -63,15 +63,6 @@ export default function QueryBuilder() {
   // Inline "Save as collection" prompt visibility + name.
   const [collectionPromptOpen, setCollectionPromptOpen] = useState(false);
   const [collectionName, setCollectionName] = useState("");
-
-  const savedQueriesMountedRef = useRef(false);
-  useEffect(() => {
-    if (!savedQueriesMountedRef.current) {
-      savedQueriesMountedRef.current = true;
-      return;
-    }
-    saveJson(KEYS.savedQueries, savedQueries);
-  }, [savedQueries]);
 
   // Lookup data
   const sites = useMemo(
@@ -282,11 +273,20 @@ export default function QueryBuilder() {
     const sq: SavedQuery = {
       id: Math.random().toString(36).slice(2),
       name: name.trim(),
-      filters,
+      filters: filters.map((f) => ({ ...f })),
       output,
     };
-    setSavedQueries((q) => [...q, sq]);
+    const next = [...savedQueries, sq];
+    setSavedQueries(next);
+    saveJson(KEYS.savedQueries, next);
     setName("");
+  }
+
+  function deleteSaved(id: string) {
+    const next = savedQueries.filter((x) => x.id !== id);
+    setSavedQueries(next);
+    saveJson(KEYS.savedQueries, next);
+    if (diffWithId === id) setDiffWithId(null);
   }
 
   function loadSaved(sq: SavedQuery) {
@@ -770,10 +770,7 @@ export default function QueryBuilder() {
                     cursor: "pointer",
                     color: "var(--rd)",
                   }}
-                  onClick={() => {
-                    setSavedQueries((q) => q.filter((x) => x.id !== sq.id));
-                    if (diffWithId === sq.id) setDiffWithId(null);
-                  }}
+                  onClick={() => deleteSaved(sq.id)}
                   title="Delete saved query"
                 >
                   ✕

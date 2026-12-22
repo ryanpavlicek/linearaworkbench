@@ -510,3 +510,112 @@ describe("ETag revision guards, write serialization, retries, and 412 conflicts"
     expect(getLocalBridgeState().conflict).toBeNull();
   });
 });
+
+describe("persistence write subscriber auto-save (M02)", () => {
+  it("schedules PUTs when saving, renaming, and deleting saved queries via saveJson with no store changes", async () => {
+    const putBodies: BackupFile[] = [];
+    let rev = 1;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if ((init?.method ?? "GET") === "GET") {
+          return jsonResponse(200, makeBackup({}), { ETag: '"rev-1"' });
+        }
+        putBodies.push(JSON.parse(String(init?.body)) as BackupFile);
+        rev += 1;
+        return jsonResponse(200, { ok: true }, { ETag: `"rev-${rev}"` });
+      }),
+    );
+
+    const init = await hydrateLocalState();
+    expect(init).toMatchObject({ status: "loaded", etag: '"rev-1"' });
+
+    const { KEYS, onPersistenceWrite, saveJson } = await import("./persistence");
+    const { RESEARCH_IGNORED_KEYS } = await import("./backup");
+    const unsub = onPersistenceWrite((key) => {
+      if (RESEARCH_IGNORED_KEYS.has(key)) return;
+      scheduleLocalSave(600);
+    });
+
+    try {
+      vi.useFakeTimers();
+
+      // Ignored navigation/housekeeping writes produce zero PUTs.
+      saveJson(KEYS.activeModule, "query");
+      saveJson("last-seen-version", "2.1.1");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(putBodies).toHaveLength(0);
+
+      // 1. Save a query.
+      const q1 = {
+        id: "q1",
+        name: "HT KU-RO",
+        filters: [{ rid: "1", field: "site-is", value: "Haghia Triada" }],
+        output: "inscriptions" as const,
+      };
+      saveJson(KEYS.savedQueries, [q1]);
+      await vi.advanceTimersByTimeAsync(650);
+      expect(putBodies).toHaveLength(1);
+      expect(putBodies[0].data[KEYS.savedQueries]).toEqual([q1]);
+
+      // Writing identical canonical data triggers zero PUTs.
+      saveJson(KEYS.savedQueries, [{ ...q1 }]);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(putBodies).toHaveLength(1);
+
+      // 2. Rename the saved query.
+      const q1Renamed = { ...q1, name: "HT KU-RO renamed" };
+      saveJson(KEYS.savedQueries, [q1Renamed]);
+      await vi.advanceTimersByTimeAsync(650);
+      expect(putBodies).toHaveLength(2);
+      expect(putBodies[1].data[KEYS.savedQueries]).toEqual([q1Renamed]);
+
+      // 3. Delete the saved query.
+      saveJson(KEYS.savedQueries, []);
+      await vi.advanceTimersByTimeAsync(650);
+      expect(putBodies).toHaveLength(3);
+      expect(putBodies[2].data[KEYS.savedQueries]).toEqual([]);
+
+      // 4. Other non-store persisted research keys (scope presets, report layout, sidebar, sign trainer) also sync.
+      saveJson(KEYS.signTrainer, { boxes: { AB01: 2 }, seen: 1, correct: 1 });
+      await vi.advanceTimersByTimeAsync(650);
+      expect(putBodies).toHaveLength(4);
+      expect(putBodies[3].data[KEYS.signTrainer]).toEqual({
+        boxes: { AB01: 2 },
+        seen: 1,
+        correct: 1,
+      });
+    } finally {
+      unsub();
+    }
+  });
+
+  it("emits zero PUTs on saveJson(KEYS.savedQueries) after a failed load or invalid backup (H01)", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse(200, { kind: "not-a-backup", version: 1, data: {} }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const init = await hydrateLocalState();
+    expect(init).toMatchObject({ status: "failed", reason: "invalid-backup" });
+
+    const { KEYS, onPersistenceWrite, saveJson } = await import("./persistence");
+    const { RESEARCH_IGNORED_KEYS } = await import("./backup");
+    const unsub = onPersistenceWrite((key) => {
+      if (RESEARCH_IGNORED_KEYS.has(key)) return;
+      scheduleLocalSave(600);
+    });
+
+    try {
+      vi.useFakeTimers();
+      saveJson(KEYS.savedQueries, [
+        { id: "q1", name: "Should not overwrite", filters: [], output: "inscriptions" },
+      ]);
+      await vi.advanceTimersByTimeAsync(1200);
+      expect(fetchMock).toHaveBeenCalledTimes(1); // initial GET only; zero PUTs
+      expect(getLocalBridgeState().hasUnsavedChanges).toBe(true);
+    } finally {
+      unsub();
+    }
+  });
+});

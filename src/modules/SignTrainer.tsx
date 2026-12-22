@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { Glyph } from "../components/Glyph";
+import { KEYS, loadJson, saveJson } from "../lib/persistence";
 
 // Leitner-box flashcards for the syllabary: see a glyph, recall its
 // conventional value, self-grade. Three boxes — miss a card and it
@@ -8,8 +9,6 @@ import { Glyph } from "../components/Glyph";
 // regular rotation. Progress persists in this browser. High-frequency
 // signs come first, because learning KU before a hapax sign is how you
 // start actually reading tablets.
-
-const STORE_KEY = "linear-a-workbench:sign-trainer";
 
 interface Progress {
   // label → box (1–3); absent = unseen (treated as box 1)
@@ -19,11 +18,21 @@ interface Progress {
 }
 
 function loadProgress(): Progress {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return JSON.parse(raw) as Progress;
-  } catch {
-    // fall through to a fresh start
+  const loaded = loadJson<Partial<Progress> | null>(KEYS.signTrainer, null);
+  if (
+    loaded &&
+    typeof loaded === "object" &&
+    loaded.boxes &&
+    typeof loaded.boxes === "object" &&
+    !Array.isArray(loaded.boxes) &&
+    typeof loaded.seen === "number" &&
+    typeof loaded.correct === "number"
+  ) {
+    return {
+      boxes: loaded.boxes,
+      seen: loaded.seen,
+      correct: loaded.correct,
+    };
   }
   return { boxes: {}, seen: 0, correct: 0 };
 }
@@ -66,17 +75,11 @@ export default function SignTrainer() {
 
   const card = deck[cardIdx % Math.max(1, deck.length)];
 
-  const mountedRef = useRef(false);
+  const lastSavedProgressRef = useRef(progress);
   useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(progress));
-    } catch {
-      // storage full/blocked — session-only progress still works
-    }
+    if (Object.is(lastSavedProgressRef.current, progress)) return;
+    lastSavedProgressRef.current = progress;
+    saveJson(KEYS.signTrainer, progress);
   }, [progress]);
 
   function grade(knew: boolean) {

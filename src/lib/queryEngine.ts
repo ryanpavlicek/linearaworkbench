@@ -93,7 +93,10 @@ export function defaultValue(field: FieldId): unknown {
 function isNeutralRow(f: FilterRow): boolean {
   const def = FIELDS[f.field];
   if (def.kind === "boolean") return false;
-  return String(f.value ?? "").trim() === "";
+  const trimmed = String(f.value ?? "").trim();
+  if (trimmed === "") return true;
+  if (def.kind === "number") return !Number.isFinite(Number(trimmed));
+  return false;
 }
 
 // Combine a scope's rows left-to-right: result starts at the first active
@@ -124,8 +127,10 @@ function inscriptionRowMatch(
 ): boolean {
   const v = f.value;
   switch (f.field) {
-    case "id-contains":
-      return !v || ins.id.toUpperCase().includes(String(v).toUpperCase());
+    case "id-contains": {
+      const text = String(v ?? "").trim();
+      return !text || ins.id.toUpperCase().includes(text.toUpperCase());
+    }
     case "site-is":
       return !v || ins.site === v;
     case "scribe-is":
@@ -142,8 +147,10 @@ function inscriptionRowMatch(
       const has = annotatedIds.has(ins.id);
       return v ? has : !has;
     }
-    case "ins-contains-word":
-      return !v || ins.words.includes(String(v));
+    case "ins-contains-word": {
+      const text = String(v ?? "").trim();
+      return !text || ins.words.includes(text);
+    }
     default:
       return true;
   }
@@ -164,32 +171,33 @@ function wordRowMatch(
   cooccurMap: Map<string, Set<string>>,
 ): boolean {
   const v = f.value;
+  const text = String(v ?? "").trim();
   const upper = word.toUpperCase();
   const parts = word.split("-");
   switch (f.field) {
     case "word-contains":
-      return !v || upper.includes(String(v).toUpperCase());
+      return !text || upper.includes(text.toUpperCase());
     case "word-prefix":
-      return !v || upper.startsWith(String(v).toUpperCase());
+      return !text || upper.startsWith(text.toUpperCase());
     case "word-suffix":
-      return !v || upper.endsWith(String(v).toUpperCase());
+      return !text || upper.endsWith(text.toUpperCase());
     case "word-min-syllables":
-      return String(v ?? "").trim() === "" || parts.length >= Number(v);
+      return !text || !Number.isFinite(Number(text)) || parts.length >= Number(text);
     case "word-max-syllables":
-      return String(v ?? "").trim() === "" || parts.length <= Number(v);
+      return !text || !Number.isFinite(Number(text)) || parts.length <= Number(text);
     case "word-contains-sign": {
-      if (!v) return true;
+      if (!text) return true;
       // Both sides share the sign key: only the "*" of unread labels is
       // stripped (so "*301" and "301" both find *301-bearing words) and the
       // query folds to the corpus's uppercase convention. Subscripted signs
       // stay distinct — RA₂ matches only RA₂, never plain RA, and vice versa.
-      const target = phoneticKeyOf(String(v)).toUpperCase();
+      const target = phoneticKeyOf(text).toUpperCase();
       return parts.some((p) => phoneticKeyOf(p).toUpperCase() === target);
     }
     case "word-cooccurs-with":
-      return !v || !!cooccurMap.get(word)?.has(String(v));
+      return !text || !!cooccurMap.get(word)?.has(text);
     case "word-sign-pattern":
-      return !v || wordMatchesSignPattern(word, String(v));
+      return !text || wordMatchesSignPattern(word, text);
     default:
       return true;
   }
@@ -224,7 +232,7 @@ export function evalQuery(
     inscriptionMatches(i, filters, annotatedIds),
   );
   const hasWordFilters = filters.some(
-    (f) => FIELDS[f.field].scope === "word",
+    (f) => FIELDS[f.field].scope === "word" && !isNeutralRow(f),
   );
   if (output === "inscriptions") {
     if (!hasWordFilters) return { inscriptions: matchingIns, words: [] };
