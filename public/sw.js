@@ -18,6 +18,8 @@ const PRECACHE = [
   "corpus/inscriptions.json",
   "corpus/signs.json",
   "corpus/manifest.json",
+  "controls/linearb.json",
+  "controls/cypriot.json",
   "corpus/commentary-index.json",
   "icons/favicon-32.png",
   "icons/icon-192.png",
@@ -109,6 +111,25 @@ self.addEventListener("fetch", (event) => {
   // Never intercept local pyaegean bridge API requests.
   if (relPath.startsWith("api/local/")) return;
 
+  // Only public, same-origin readings and image files. Keep the mirror bounded.
+  if (!url.search && /^upstream\/(?:images|commentary)\/.+\.(?:jpe?g|png|webp|html?)$/i.test(relPath)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE+"-readings");
+      try {
+        const res = await fetch(req);
+        if (isCacheableBasic(res) && !res.redirected && !/no-store|private/i.test(res.headers.get("cache-control")||"")) {
+          try {
+            await cache.put(req,res.clone());
+            const keys = await cache.keys();
+            for (const key of keys.slice(0,Math.max(0,keys.length-60))) await cache.delete(key);
+          } catch { /* An exhausted cache must not block live reading. */ }
+        }
+        return res;
+      } catch { return await cache.match(req) ?? Response.error() }
+    })());
+    return;
+  }
+
   // Navigation: network-first, updating the normalized SHELL entry on HTML success.
   if (req.mode === "navigate") {
     event.respondWith(
@@ -133,6 +154,7 @@ self.addEventListener("fetch", (event) => {
   // Immutable content-hashed assets, fonts, icons, manifest: pure cache-first.
   const isImmutable =
     relPath.startsWith("assets/") ||
+    relPath.startsWith("controls/") ||
     relPath.startsWith("fonts/") ||
     relPath.startsWith("icons/") ||
     relPath === "manifest.webmanifest";

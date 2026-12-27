@@ -1,0 +1,42 @@
+import {test,expect} from "@playwright/test";
+
+test("evidence, controls and relighting work offline after installation",async({page,context})=>{
+  test.setTimeout(95000);
+  await page.goto("/");
+  await page.getByRole("button",{name:"Evidence Lab",exact:true}).click({timeout:30000});
+  await expect(page.getByText(/413 direct identifier matches/)).toBeVisible();
+  await page.getByRole("button",{name:"Ledgers",exact:true}).click();
+  await page.getByLabel("Include approximate quantities").check();
+  await expect(page.getByText(/19 exact balances among 841/)).toBeVisible();
+  await page.getByRole("button",{name:"Reveal words"}).click();
+  await expect(page.locator("main td").filter({hasText:"KU-RO"}).first()).toBeVisible();
+  await page.getByRole("button",{name:"Paradigms",exact:true}).click();
+  await expect(page.getByText(/withheld$/).first()).toBeVisible();
+  await page.getByRole("button",{name:"Reading models",exact:true}).click();
+  await page.getByPlaceholder("KU-? or KU-RO-PA-DE").fill("KU-?");
+  await expect(page.locator(".lab tbody tr").first()).toBeVisible();
+  await page.getByRole("button",{name:"Sign images",exact:true}).click();
+  await page.getByText("Reflectance transformation imaging").click();
+  const header="PTM_1.2\nPTM_FORMAT_LRGB\n1\n1\n1 1 1 1 1 1\n0 0 0 0 0 0\n";
+  await page.locator('input[accept=".ptm"]').setInputFiles({name:"demo.ptm",mimeType:"application/octet-stream",
+    buffer:Buffer.concat([Buffer.from(header),Buffer.from([0,0,0,0,0,255,120,130,140])])});
+  await expect(page.getByText(/Azimuth 45/)).toBeVisible();
+  await page.getByLabel("Proposed reading").fill("KA");
+  await page.getByLabel("Source or reviewer").fill("Test");
+  await page.getByLabel("Subjective probability").fill("0.5");
+  await page.getByRole("button",{name:"Save attributed reading"}).click();
+  await expect(page.getByText(/Export reviews \(1\)/)).toBeVisible();
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await context.setOffline(true);
+  await page.reload();
+  const open=page.getByRole("button",{name:"Evidence Lab",exact:true});
+  await open.click({timeout:20000});
+  await page.getByRole("button",{name:"Controls",exact:true}).click();
+  await expect(page.getByText(/Inspect 149 dictionary/)).toBeVisible();
+  await page.locator(".lab select").filter({hasText:"Cypriot"}).selectOption("cypriot");
+  await expect(page.getByText(/Inspect 52 dictionary/)).toBeVisible();
+  await page.locator(".lab select").filter({hasText:"999"}).selectOption("19");
+  await page.getByRole("button",{name:"Run 679 forms"}).click();
+  await expect(page.getByText("At cutoff or closer")).toBeVisible({timeout:25000});
+  await context.setOffline(false);
+});
