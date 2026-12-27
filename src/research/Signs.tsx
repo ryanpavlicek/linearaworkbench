@@ -1,3 +1,5 @@
+import BlindLab,{TracePreview} from "./BlindLab";
+import {crop,type Case} from "./palaeography";
 import {rerank,recognition} from "./fusion";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {Inscription} from "../lib/types";
@@ -12,6 +14,7 @@ import {objectId} from "./units";
 type Props={rows:Inscription[];focus:Inscription;bundled:boolean};
 const key="reading-proposals";
 export default function Signs(props:Props){
+  const [cases,replace]=useState<Case[]>([]);
   const corpus=useWorkbench(s=>s.corpus.inscriptions);
   const [proposals,store]=useState<Proposal[]>(()=>{
     try{return validate(loadJson(key,[]),corpus)}catch{return []}
@@ -48,7 +51,13 @@ export default function Signs(props:Props){
         }catch(err){say(String(err))}
       }}/></label></div>
     {message&&<p role="status">{message}</p>}
-    <Plate key={props.focus.id} {...props} proposals={proposals.filter(p=>inScope.has(p.id))} save={p=>{try{add([p])}catch(e){say(String(e))}}}/>
+    <BlindLab cases={cases} replace={replace} rows={corpus} bundled={props.bundled} edition={edition}/>
+    <Plate queue={c=>{
+      if(cases.length>=60)throw Error("Export this batch before starting a new one.");
+      if(cases.some(x=>x.record.id===c.record.id&&x.record.line===c.record.line&&x.record.token===c.record.token&&x.record.position===c.record.position))
+        throw Error("This occurrence is already in the batch.");
+      replace([...cases,c].sort((a,b)=>a.code.localeCompare(b.code)));
+    }} key={props.focus.id} {...props} proposals={proposals.filter(p=>inScope.has(p.id))} save={p=>{try{add([p])}catch(e){say(String(e))}}}/>
     <details><summary>Review and remove saved proposals</summary>
       <Table headers={["Record","Position","Reading","Source","Notes","Edit"]} rows={proposals.map((p,i)=>[
         p.id,[p.line,p.token,p.position].join("."),p.reading,p.source,p.notes,
@@ -63,8 +72,9 @@ function fingerprint(rows:Inscription[]){
   return (n>>>0).toString(16);
 }
 
-function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];save:(p:Proposal)=>void}){
+function Plate({focus,bundled,rows,proposals,save,queue}:Props&{queue:(c:Case)=>void;proposals:Proposal[];save:(p:Proposal)=>void}){
   const labels=useMemo(()=>occurrences(focus),[focus]);
+  const [localImage,loadPlate]=useState<ImageData|null>(null);
   const [index,select]=useState(0),[picture,choose]=useState(0);
   const [ptm,light]=useState<ReturnType<typeof readPTM>|null>(null);
   const [file,local]=useState(""),[angle,azimuth]=useState(45),[lift,elevation]=useState(45);
@@ -82,6 +92,7 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
     const ctx=c.getContext("2d",{willReadFrequently:true});
     if(!ctx)return;
     ctx.clearRect(0,0,c.width,c.height);
+    if(localImage){c.width=localImage.width;c.height=localImage.height;setImage(localImage);return}
     if(ptm){
       c.width=ptm.width;c.height=ptm.height;
       setImage(new ImageData(ptm.render(angle*Math.PI/180,lift*Math.PI/180),c.width,c.height));
@@ -100,7 +111,7 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
     img.onerror=()=>fail("Image unavailable in this installation. The source reading is still accessible.");
     img.crossOrigin="anonymous";img.src=upstreamAsset(name);
     return ()=>{img.onload=img.onerror=null};
-  },[name,ptm,angle,lift,bundled]);
+  },[localImage,name,ptm,angle,lift,bundled]);
   useEffect(()=>{
     if(!image||!canvas.current)return;
     const c=canvas.current,ctx=c.getContext("2d");
@@ -118,6 +129,7 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
     const clamp=(x:number)=>Math.max(0,Math.min(1,x));
     return [clamp((e.clientX-b.left)/b.width),clamp((e.clientY-b.top)/b.height)];
   }
+  const pixels=useMemo(()=>image&&rect&&rect[2]*image.width>=4&&rect[3]*image.height>=4?crop(image,rect):null,[image,rect]);
   const features=useMemo(()=>image&&rect?describe(image,rect):[],[image,rect]);
   const labeled=proposals.filter(p=>p.features.length===72);
   const clusters=useMemo(()=>cluster(labeled.map(p=>p.features),4),[labeled]);
@@ -137,9 +149,22 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
     <p>Drag a rectangle over an occurrence, or select a proposed component. The source and your interpretation remain separate. Coordinates are relative to the entire image.</p>
     <div className="lab-grid">
     <article>
-      <label>Plate <select value={ptm?"local":picture} onChange={e=>{light(null);choose(Number(e.target.value))}}>
+      <label>Plate <select value={ptm||localImage?"local":picture} onChange={e=>{loadPlate(null);light(null);choose(Number(e.target.value))}}>
         {images.map((s,i)=><option value={i} key={s+i}>{s.split("/").pop()}</option>)}
-        {ptm&&<option value="local">{file}</option>}</select></label>
+        {(ptm||localImage)&&<option value="local">{file}</option>}</select></label>
+      <label>Local photograph <input type="file" accept="image/jpeg,image/png,image/webp" onChange={async e=>{
+        const f=e.target.files?.[0];if(!f)return;
+        try{
+          if(f.size>25000000||!["image/png","image/jpeg","image/webp"].includes(f.type))throw Error("Use a JPEG, PNG or WebP under 25 MB.");
+          const bmp=await createImageBitmap(f);
+          try{
+            const c=document.createElement("canvas"),scale=Math.min(1,2400/Math.max(bmp.width,bmp.height));
+            c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
+            const ctx=c.getContext("2d")!;ctx.drawImage(bmp,0,0,c.width,c.height);
+            light(null);local(f.name);loadPlate(ctx.getImageData(0,0,c.width,c.height));
+          }finally{bmp.close()}
+        }catch(err){fail(String(err))}
+      }}/></label>
       <canvas ref={canvas} aria-label="Mark a sign on the plate" onPointerDown={e=>{
         e.currentTarget.setPointerCapture(e.pointerId);start.current=point(e);
       }} onPointerCancel={()=>{start.current=null}} onPointerUp={e=>{
@@ -162,7 +187,7 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
         <input type="file" accept=".ptm" onChange={async e=>{
           const f=e.target.files?.[0];if(!f)return;
           try{if(f.size>145000000)throw Error("PTM too large");
-            light(readPTM(new Uint8Array(await f.arrayBuffer())));local(f.name)
+            loadPlate(null);light(readPTM(new Uint8Array(await f.arrayBuffer())));local(f.name)
           }catch(err){fail(String(err))}
         }}/>
         {ptm&&<><label>Azimuth {angle}° <input type="range" min={0} max={360} value={angle} onChange={e=>azimuth(+e.target.value)}/></label>
@@ -181,8 +206,19 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
         <label>Reasons and alternatives <textarea value={notes} onChange={e=>note(e.target.value)}/></label>
         <button disabled={!prob||+prob<0||+prob>1||!reading.trim()||!source.trim()} onClick={()=>save({
           ...item,source:source.trim(),reading:reading.trim(),variant,notes,probability:+prob,
-          image:ptm?file:name,rect:rect??undefined,features,light:ptm?[angle,lift]:undefined
+          image:ptm||localImage?file:name,rect:rect??undefined,features,light:ptm?[angle,lift]:undefined
         })}>Save attributed reading</button>
+        {pixels&&<><TracePreview pixels={pixels}/>
+        <button disabled={!source.trim()||!features.length} onClick={()=>{
+          try{
+            queue({code:crypto.randomUUID(),pixels,hand:focus.scribe,record:{
+              id:focus.id,line:item.line,token:item.token,position:item.position,
+              source:source.trim(),reading:reading.trim()||item.label,notes,variant,probability:prob?+prob:0,
+              image:ptm||localImage?file:name,rect:rect!,features,light:ptm?[angle,lift]:undefined
+            }});
+            fail("Queued for blind review. Save the private key above before leaving.");
+          }catch(err){fail(String(err))}
+        }}>Queue for blind review</button></>}
       </>:<p>No transcribed positions in this record.</p>}
     </article></div>
     <h3>Reading alternatives</h3>
