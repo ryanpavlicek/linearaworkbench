@@ -4,6 +4,10 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 3.2.0 — 2026-12-27
+
+Inspect grouped Bayesian reading estimates, prior sensitivity, unsupervised segmentation and a contextual evidence graph with object-level witnesses.
+
 ## 3.1.0 — 2026-12-27
 
 Compare five accounting rules using exact arithmetic. Inspect the contributing lines, erasures and abstentions. Withhold objects or sites and test shared fraction assignments across independent accounts.
