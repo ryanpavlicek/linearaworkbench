@@ -1,3 +1,4 @@
+import { option, textInput } from "../lib/findingContext";
 import { useMemo, useRef, useState } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import type { MultiWordEntry } from "../lib/helpers";
@@ -81,9 +82,9 @@ export default function LexicalStats() {
   // into the captured-report HTML.
   const zipfSvgRef = useRef<SVGSVGElement>(null);
 
-  const [compareMode, setCompareMode] = useState<CompareMode>("none");
-  const [compareSite, setCompareSite] = useState("");
-  const [comparePeriod, setComparePeriod] = useState("");
+  const [compareMode, setCompareMode] = useState<CompareMode>(() => option("compareMode", "none", ["none","corpus","site","period"]));
+  const [compareSite, setCompareSite] = useState(() => textInput("compareSite", ""));
+  const [comparePeriod, setComparePeriod] = useState(() => textInput("comparePeriod", ""));
 
   const stats = useMemo(() => computeLexStats(words), [words]);
   const zipfFit = useMemo(
@@ -431,6 +432,7 @@ export default function LexicalStats() {
           Export CSV (growth)
         </button>
         <SaveFindingButton
+          payload={{ compareMode, compareSite, comparePeriod }}
           module="lexstats"
           moduleLabel="Lexical Statistics"
           defaultTitle="Lexical statistics"

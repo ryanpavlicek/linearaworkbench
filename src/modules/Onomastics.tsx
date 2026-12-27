@@ -1,3 +1,4 @@
+import { amount, flag, textInput, option } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -136,10 +137,10 @@ export default function Onomastics() {
   const toast = useWorkbench((s) => s.toast_show);
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
   const { sort, toggle, sortRows } = useSort("score", "desc");
-  const [minOcc, setMinOcc] = useState(2);
-  const [localOnly, setLocalOnly] = useState(false);
-  const [q, setQ] = useState("");
-  const [verdictFilter, setVerdictFilter] = useState<Verdict | "all">("all");
+  const [minOcc, setMinOcc] = useState(() => amount("minOcc", 2));
+  const [localOnly, setLocalOnly] = useState(() => flag("localOnly", false));
+  const [q, setQ] = useState(() => textInput("q", ""));
+  const [verdictFilter, setVerdictFilter] = useState<Verdict | "all">(() => option("verdictFilter", "all", ["all","accepted","dismissed","undecided"]));
 
   const candidates = useMemo(
     () => findCandidates(inscriptions, wordIndex),

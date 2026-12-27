@@ -1,3 +1,4 @@
+import { option, flag } from "../lib/findingContext";
 import { Fragment, useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -29,7 +30,7 @@ export default function SiteDistribution() {
       : initialIntent?.tab === "exclusive"
         ? "exclusive"
         : "sites";
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<Tab>(() => option("tab", initialTab, ["sites","jaccard","exclusive"]));
 
   const siteWords = useMemo(() => siteWordSets(wordIndex), [wordIndex]);
 
@@ -106,7 +107,7 @@ export default function SiteDistribution() {
     [siteIndex],
   );
 
-  const [showAllSites, setShowAllSites] = useState(false);
+  const [showAllSites, setShowAllSites] = useState(() => flag("showAllSites", false));
   const [openPair, setOpenPair] = useState<number | null>(null);
   const { sort, toggle, sortRows } = useSort("count", "desc");
   const topSites = sortRows(
@@ -222,7 +223,7 @@ export default function SiteDistribution() {
           moduleLabel="Site Distribution"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ tab }}
+          payload={{ tab, showAllSites, sort }}
           reportFn={() => {
             // Capture whatever the active tab is showing — sites table,
             // Jaccard pairs, or exclusive words.

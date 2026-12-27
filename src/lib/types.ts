@@ -89,7 +89,11 @@ export interface Collection {
 // optional JSON payload the module can use to restore the exact view. Tracked
 // as a list, exportable, and compiled into the research report.
 export interface Finding {
-  study?: { version:string; method:string; corpus:string; selection:string; settings:string; output:string; scope:CorpusScope };
+  study?: {
+    version:string; method:string; corpus:string; selection:string; settings:string;
+    output:string; scope:CorpusScope; selectedIds?:string[]; overrides?:PhoneticOverrides;
+    evidence?:Record<string,OverrideEvidence>; dependencies?:string;
+  };
   id: string;
   module: ModuleId;
   moduleLabel: string; // display name at save time (e.g. "Compare Inscriptions")

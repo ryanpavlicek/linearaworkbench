@@ -1,3 +1,4 @@
+import { textInput, amount } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedMultiWords } from "../store/scope";
@@ -39,8 +40,8 @@ export default function SignPatterns() {
   );
   const toast = useWorkbench((s) => s.toast_show);
 
-  const [pattern, setPattern] = useState("");
-  const [minCount, setMinCount] = useState(1);
+  const [pattern, setPattern] = useState(() => textInput("pattern", ""));
+  const [minCount, setMinCount] = useState(() => amount("minCount", 1));
   const { sort, toggle, sortRows } = useSort("count", "desc");
 
   const compiled = useMemo(
@@ -179,7 +180,7 @@ export default function SignPatterns() {
           moduleLabel="Sign Patterns"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ pattern, minCount }}
+          payload={{ pattern, minCount, sort }}
           disabled={!filtered || filtered.length === 0}
           reportFn={() => {
             const cap = 100;

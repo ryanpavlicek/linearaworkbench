@@ -1,3 +1,4 @@
+import { textInput, option } from "../lib/findingContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useScopedCorpus } from "../store/scope";
@@ -67,13 +68,13 @@ export default function CommentaryBrowser() {
 
   const [index, setIndex] = useState<CommentaryIndex | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [siteFilter, setSiteFilter] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState(() => textInput("query", ""));
+  const [siteFilter, setSiteFilter] = useState<string | null>(() => textInput("siteFilter", null));
+  const [selectedId, setSelectedId] = useState<string | null>(() => textInput("selectedId", null));
   const [html, setHtml] = useState<string | null | undefined>(undefined);
   // Per-session imagery toggle — defaults to off so the reading surface is
   // uncluttered and the module loads with no extra image fetches.
-  const [imageMode, setImageMode] = useState<ImageMode>("off");
+  const [imageMode, setImageMode] = useState<ImageMode>(() => option("imageMode", "off", ["off","facsimile","photograph","both"]));
   // Click-to-enlarge lightbox for the imagery thumbnails.
   const [lightbox, setLightbox] = useState<{
     src: string;
@@ -361,7 +362,7 @@ export default function CommentaryBrowser() {
                   .join(", ") || "none") +
                 "."
               }
-              payload={{ query: query.trim(), siteFilter }}
+              payload={{ query, siteFilter, selectedId, imageMode }}
               reportFn={() => {
                 const slice = groupedHits
                   .flatMap((g) => g.docs)

@@ -1,3 +1,4 @@
+import { textInput, amount, flag } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import {
@@ -30,12 +31,12 @@ export default function WordFrequency() {
   const scoped = useScopedCorpus();
   const sites = scoped.siteIndex.size;
   const scopeOn = isScopeActive(scope);
-  const [q, setQ] = useState("");
-  const [minCount, setMinCount] = useState(1);
-  const [minSites, setMinSites] = useState(1);
-  const [minLen, setMinLen] = useState(1);
-  const [hapaxOnly, setHapaxOnly] = useState(false);
-  const [anchorsOnly, setAnchorsOnly] = useState(false);
+  const [q, setQ] = useState(() => textInput("q", ""));
+  const [minCount, setMinCount] = useState(() => amount("minCount", 1));
+  const [minSites, setMinSites] = useState(() => amount("minSites", 1));
+  const [minLen, setMinLen] = useState(() => amount("minLen", 1));
+  const [hapaxOnly, setHapaxOnly] = useState(() => flag("hapaxOnly", false));
+  const [anchorsOnly, setAnchorsOnly] = useState(() => flag("anchorsOnly", false));
   const { sort, toggle, sortRows } = useSort("count", "desc");
 
   const hapax = useMemo(
@@ -301,7 +302,7 @@ export default function WordFrequency() {
           moduleLabel="Word Frequency"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ q, minCount, minSites, minLen, hapaxOnly }}
+          payload={{ q, minCount, minSites, minLen, hapaxOnly, anchorsOnly, sort }}
           reportFn={() => {
             const cap = 100;
             const ranked = sorted.slice(0, cap).map((t, i) => ({

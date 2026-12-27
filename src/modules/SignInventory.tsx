@@ -1,3 +1,4 @@
+import { textInput, option, amount } from "../lib/findingContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { isScopeActive, scopeSummary, useScopedCorpus } from "../store/scope";
@@ -42,10 +43,10 @@ export default function SignInventory() {
       : "all";
   // Deep links (sign annotations, Notes chips) can land here focused on a
   // specific sign.
-  const [q, setQ] = useState(initialIntent?.focus ?? "");
-  const [filter, setFilter] = useState<Filter>(initialFilter);
-  const [minFreq, setMinFreq] = useState(1);
-  const [minConf, setMinConf] = useState(0);
+  const [q, setQ] = useState(() => textInput("q", initialIntent?.focus ?? ""));
+  const [filter, setFilter] = useState<Filter>(() => option("filter", initialFilter, ["all","shared","aOnly","unknown"]));
+  const [minFreq, setMinFreq] = useState(() => amount("minFreq", 1, 0));
+  const [minConf, setMinConf] = useState(() => amount("minConf", 0, 0, 1, false));
   const { sort, toggle, sortRows } = useSort("total", "desc");
 
   const { examplesBySign, scopedCounts } = useMemo(() => {
@@ -297,7 +298,7 @@ export default function SignInventory() {
           moduleLabel="Sign Inventory"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ q, filter, minFreq, minConf }}
+          payload={{ q, filter, minFreq, minConf, sort }}
           reportFn={() => {
             const cap = 100;
             const slice = sorted.slice(0, cap);

@@ -422,7 +422,7 @@ export async function hydrateLocalState(): Promise<LocalStateInitResult> {
   }
 
   const report = bridgeEdition===currentEdition() ? await restoreBackup(raw,"replace") :
-    {ok:false,skipped:0,error:"The corpus changed during the request."};
+    {ok:false,skipped:0,applied:0,cleared:0,error:"The corpus changed during the request."};
   if (!report.ok || report.skipped > 0) {
     const message =
       report.error ??

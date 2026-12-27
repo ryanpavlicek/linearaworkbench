@@ -1,3 +1,4 @@
+import {input} from "../lib/findingContext";
 import { missing } from "../research/units";
 import { useMemo, useState } from "react";
 import { useWorkbench, getAllLanguages } from "../store/workbench";
@@ -28,9 +29,9 @@ export default function HypothesisWorkspace() {
 
   const [name, setName] = useState("");
   const [compare, setCompare] = useState(false);
-  const [diff, setDiff] = useState(false);
-  const [aIdx, setAIdx] = useState(0);
-  const [bIdx, setBIdx] = useState(1);
+  const [diff, setDiff] = useState(()=>typeof input("a")==="string"&&typeof input("b")==="string");
+  const [aIdx, setAIdx] = useState(()=>Math.max(0,saved.findIndex(h=>h.name===input("a"))));
+  const [bIdx, setBIdx] = useState(()=>{const i=saved.findIndex(h=>h.name===input("b"));return i<0?1:i});
 
   // Pairwise diff of two saved snapshots: which sign values differ, and how
   // the affected words' best cross-linguistic match score changes from A to
