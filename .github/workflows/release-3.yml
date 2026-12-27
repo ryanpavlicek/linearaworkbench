@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 20
     env:
       # Bump this deliberate release gate with package.json and the release notes.
-      RELEASE_VERSION: "3.0.2"
+      RELEASE_VERSION: "3.4.0"
       REQUESTED_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v6

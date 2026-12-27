@@ -26,6 +26,9 @@ def main() -> None:
         data = json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode()
         if hashlib.sha256(data).hexdigest() != manifest["paritySha256"]:
             raise ValueError("Incorrect Linear A data")
+    for path, key in (("iecor", "iecor"), ("concordance", "evidence")):
+        if read(Path("src/research") / (path + ".json")) != load_bundled_json("lineara", key + ".json"):
+            raise ValueError("Research data differs for " + path)
     for script in ("linearb", "cypriot"):
         control = read(root / "controls" / (script + ".json"))
         if control["lexicon"] != load_bundled_json(script, "lexicon.json"):

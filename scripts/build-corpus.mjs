@@ -183,7 +183,7 @@ function applyAB21AB22Corrections(ins) {
   return ins;
 }
 
-// Retain the transcription verbatim and apply reviewed catalogue corrections
+// Apply the original SigLA support review separately from the GORILA errata
 // only by exact record ID. ZA17 has no exact SigLA tablet match.
 const evidence = JSON.parse(readFileSync(resolve(root, "src/research/concordance.json"), "utf8"));
 if (evidence.edition !== UPSTREAM_SHA) throw Error("Review the concordance for the new edition");
@@ -251,6 +251,34 @@ for (const [id, data] of map) {
       imageRightsURL: data.imageRightsURL || "",
     }),
   );
+}
+
+// Fail closed if an upstream revision invalidates any editorial precondition.
+const byId = new Map(inscriptions.map(row => [row.id, row]));
+for (const {id, before, after} of evidence.supportReviews) {
+  const row = byId.get(id);
+  if (row.support !== before) throw Error("Recheck support " + id);
+  row.support = after;
+}
+for (const {id, before, after} of evidence.numerals) {
+  const row = byId.get(id);
+  const index = row.words.indexOf(before);
+  if (index < 0 || index !== row.words.lastIndexOf(before) ||
+      row.translations[index] !== before || row.lines.flat()[index] !== before)
+    throw Error("Recheck numeral " + id);
+  row.words[index] = row.translations[index] = after;
+  let offset = 0;
+  row.lines = row.lines.map(line => line.map(token => offset++ === index ? after : token));
+}
+for (const {origin, destination, at, line} of evidence.movedLines) {
+  const a = byId.get(origin), b = byId.get(destination);
+  const left = a.transcription.split("\n"), right = b.transcription.split("\n");
+  if (left.pop() !== line || right.includes(line) ||
+      !b.glyphs.replaceAll("\n","").includes(line) || at > right.length)
+    throw Error("Recheck line boundary " + origin);
+  right.splice(at, 0, line);
+  a.transcription = left.join("\n");
+  b.transcription = right.join("\n");
 }
 
 // ───────────────────────── Pass 2: derive sign → glyph mapping ─────────

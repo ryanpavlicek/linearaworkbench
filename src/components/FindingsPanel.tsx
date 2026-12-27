@@ -118,7 +118,7 @@ export function FindingsPanel({
                       return;
                     }
                     const stamp=studyContext({...state,scope:study.scope},f.module,f.payload);
-                    if(study.method===f.module+"/3.0.2"){
+                    if(study.method===f.module+"/"+WORKBENCH_VERSION){
                       if(stamp.corpus!==study.corpus||stamp.settings!==study.settings||
                          study.version!==WORKBENCH_VERSION||outputDigest(f)!==study.output||
                          stamp.selection!==study.selection||stamp.dependencies!==study.dependencies||

@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: ryanpavlicek/pyaegean
-          ref: 47873b1944373e0a429ca6ca1793d262bb5285f4
+          ref: 759258ab793916fea4e4dd017f14ebec535f7314
           path: .checks/pyaegean
           persist-credentials: false
           sparse-checkout: src/aegean

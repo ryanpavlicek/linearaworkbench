@@ -4,7 +4,8 @@ import { WORKBENCH_VERSION } from "../lib/citations";
 import {useWorkbench} from "../store/workbench";
 import {useScopedCorpus} from "../store/scope";
 
-export const bundledEdition = "lineara-d6761f93777e5dc40e712d49776df66f8c5750e838a8c9e4b109d3a6cdff4375";
+import {PUBLISHED_EDITION} from "../lib/workspace";
+export const bundledEdition = "lineara-"+PUBLISHED_EDITION;
 
 export function json(name:string,data:unknown) {
   downloadFile(name+".json",JSON.stringify(data,null,2),"application/json");

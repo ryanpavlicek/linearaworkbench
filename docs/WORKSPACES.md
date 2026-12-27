@@ -1,4 +1,4 @@
-# Research workspaces in 3.0.2
+# Research workspaces in 3.4.0
 
 Keep an independent backup and the exact corpus and sign files used for each study. Browser data belongs to one origin and browser profile. Switching a local server port changes the origin. Clearing site data can remove both the database and the browser copy.
 
