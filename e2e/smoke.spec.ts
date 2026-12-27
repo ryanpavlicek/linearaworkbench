@@ -73,6 +73,8 @@ test("commentary browser and corpus browser load images without 404s", async ({
   await ht31.click();
   await page.getByRole("button", { name: "Both", exact: true }).first().click();
   await expect(page.locator(".commentary-panel img").first()).toBeVisible();
+  // Exercise native lazy loading even on shorter Chromium viewports.
+  for(const img of await page.locator("main img").all())await img.scrollIntoViewIfNeeded();
   await expect
     .poll(() =>
       page.evaluate(() => {

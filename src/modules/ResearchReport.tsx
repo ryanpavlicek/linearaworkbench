@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { downloadFile, upstreamAsset } from "../lib/helpers";
 import { KEYS, loadJson, saveJson } from "../lib/persistence";
-import type { Inscription } from "../lib/types";
 import { noteRefs as parseNoteRefs } from "../lib/notes";
 import { CITATION_STYLE_LABEL, DEFAULT_CITATION_OPTIONS, type CitationStyle } from "../lib/citations";
 import { type Section, SECTION_LABEL, type ImageShow, type ReportBlock, type CollImgMode, type ReportConfig, sectionItems, defaultConfig, type ReportData, rid, type ReportImage, buildMarkdown, buildHtmlReport } from "./reportFormat";
