@@ -65,7 +65,7 @@ test("the query pages retain the full CSV, sort and saved word selection",async(
   await reopen(page,/Re-open Query Builder/i);
   await expect(words).toBeVisible();
   await expect(words).toContainText("26–50");
-  await expect(page.locator("main tbody td").nth(2)).toHaveText(first);
+  await expect(page.locator("main tbody td").nth(2)).toHaveText(first,{useInnerText:true});
 });
 test("grouping and exploratory tests are opt-in changes preserved on replay",async({page})=>{
   await visit(page,"cooc",/Co-occurrence/i);
