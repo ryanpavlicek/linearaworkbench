@@ -1,3 +1,4 @@
+import {Recovery} from "./research/Recovery";
 import { Suspense, useEffect, useState } from "react";
 import { useWorkbench } from "./store/workbench";
 import { initUrlSync } from "./store/urlSync";
@@ -232,6 +233,7 @@ export function App({ localStateInit: _localStateInit }: AppProps = {}) {
         onClick={() => setMobileNavOpen(false)}
       />
       <main className="main">
+        <Recovery revision={storageGeneration}/>
         <LocalStateBanner />
         {loadError ? (
           <div className="loader" role="alert">

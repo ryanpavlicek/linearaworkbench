@@ -1,3 +1,6 @@
+import {studyContext} from "../store/workbench";
+import {digest} from "../research/journal";
+import {WORKBENCH_VERSION} from "../lib/citations";
 import { useWorkbench } from "../store/workbench";
 import type { Finding, ModuleId } from "../lib/types";
 import { sanitizeHtmlFragment } from "../lib/sanitizeHtml";
@@ -106,6 +109,15 @@ export function FindingsPanel({
                           : typeof p.q === "string" && p.q
                             ? p.q
                             : undefined;
+                  if(f.study){
+                    const state=useWorkbench.getState(),stamp=studyContext(state);
+                    const snapshot=digest([f.summary,f.report,f.payload]);
+                    const mismatch=stamp.corpus!==f.study.corpus||stamp.settings!==f.study.settings||
+                      f.study.version!==WORKBENCH_VERSION||snapshot!==f.study.output||
+                      studyContext({...state,scope:f.study.scope}).selection!==f.study.selection;
+                    if(mismatch&&!window.confirm("The edition, settings, selection or saved result has changed. Reopen for exploration?"))return;
+                    state.setScope(f.study.scope);
+                  }
                   setActiveModule(f.module, {
                     focus,
                     payload: f.payload as
@@ -139,6 +151,7 @@ export function FindingsPanel({
             }}
           >
             {f.summary}
+            {f.study&&<small className="dim"> · Workbench {f.study.version} · {f.study.method} · result {f.study.output}</small>}
           </div>
           {(() => {
             const snap = (f.payload as { snapshot?: string } | undefined)

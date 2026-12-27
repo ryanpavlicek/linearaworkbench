@@ -1,3 +1,5 @@
+import {digest} from "../research/journal";
+import {WORKBENCH_VERSION} from "../lib/citations";
 import { create } from "zustand";
 import type {
   Annotation,
@@ -27,7 +29,7 @@ import {
   parseScriptId,
   type ScriptId,
 } from "../data/scripts";
-import { KEYS, loadJson, saveJson } from "../lib/persistence";
+import { KEYS, loadJson, saveJson, selectEdition } from "../lib/persistence";
 import { normalizeCorpusJson, normalizeSignsJson } from "../lib/customCorpus";
 import {
   BUNDLED_CORPUS_PROVENANCE,
@@ -349,6 +351,28 @@ function syncScriptEnvironment(
   });
 }
 
+export function studyContext(state:State){
+  return {
+    corpus:digest([state.corpusProvenance,state.corpus.inscriptions,state.corpus.signs]),
+    selection:digest([state.scope,state.collections.find(c=>c.id===state.scope.collectionId)]),
+    settings:digest([state.settings,state.hypothesis,state.customLanguages,state.tabletCategories]),
+  };
+}
+function researchState(){
+  return {
+    savedHypotheses: loadJson<SavedHypothesis[]>(KEYS.savedHypotheses, []),
+    customLanguages: loadJson<ComparisonLanguages>(KEYS.customLanguages, {}),
+    annotations: loadJson<Annotation[]>(KEYS.annotations, []),
+    pins: loadJson<Pin[]>(KEYS.pins, []),
+    collections: loadJson<Collection[]>(KEYS.collections, []),
+    tabletCategories: loadJson<Record<string,string>>(KEYS.tabletCategories, {}),
+    findings: loadJson<Finding[]>(KEYS.findings, []),
+    notes: loadJson<ResearchNote[]>(KEYS.notes, []),
+    settings: {...DEFAULT_SETTINGS,...loadJson<Partial<DisplaySettings>>(KEYS.settings,{})},
+    undoStack: [],hypothesis:{},overrideEvidence:{},detail:null,moduleIntent:null,scope:{...EMPTY_SCOPE},
+  };
+}
+
 export const useWorkbench = create<State>((set, get) => ({
   loaded: false,
   loadError: null,
@@ -403,7 +427,9 @@ export const useWorkbench = create<State>((set, get) => ({
 
   loadCorpusFromInscriptions(data, signs) {
     syncScriptEnvironment("lineara", signs);
+    const changed=selectEdition();
     set({
+      ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
       corpus: buildIndex(data, signs),
       scriptId: "lineara",
       loaded: true,
@@ -454,7 +480,7 @@ export const useWorkbench = create<State>((set, get) => ({
       const safeFilename =
         normalized.meta.exportFilename ?? sanitizeExportFilename(check.url);
       const corpusProvenance = makeCustomProvenance({
-        bundled: normalized.meta.bundled && scriptId === "lineara",
+        bundled: false, // Imported editions cannot claim the built-in workspace.
         script: scriptId,
         corpusSource:
           normalized.meta.corpusSource ??
@@ -475,7 +501,9 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
+      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
       set({
+        ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
         scriptId,
         loaded: true,
@@ -508,7 +536,7 @@ export const useWorkbench = create<State>((set, get) => ({
         normalized.meta.exportFilename ?? sanitizeExportFilename(label);
       const safeLabel = sanitizeProvenanceText(label);
       const corpusProvenance = makeCustomProvenance({
-        bundled: normalized.meta.bundled && scriptId === "lineara",
+        bundled: false, // Imported editions cannot claim the built-in workspace.
         script: scriptId,
         corpusSource: normalized.meta.corpusSource,
         datasetId: normalized.meta.datasetId,
@@ -526,7 +554,9 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
+      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
       return {
+        ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
         scriptId,
         loaded: true,
@@ -543,19 +573,7 @@ export const useWorkbench = create<State>((set, get) => ({
 
   rehydrateFromStorage() {
     set((s) => ({
-      savedHypotheses: loadJson<SavedHypothesis[]>(KEYS.savedHypotheses, []),
-      customLanguages: loadJson<ComparisonLanguages>(KEYS.customLanguages, {}),
-      annotations: loadJson<Annotation[]>(KEYS.annotations, []),
-      pins: loadJson<Pin[]>(KEYS.pins, []),
-      collections: loadJson<Collection[]>(KEYS.collections, []),
-      tabletCategories: loadJson<Record<string, string>>(KEYS.tabletCategories, {}),
-      findings: loadJson<Finding[]>(KEYS.findings, []),
-      notes: loadJson<ResearchNote[]>(KEYS.notes, []),
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...loadJson<Partial<DisplaySettings>>(KEYS.settings, {}),
-      },
-      undoStack: [],
+      ...researchState(),
       storageGeneration: s.storageGeneration + 1,
     }));
   },
@@ -914,6 +932,8 @@ export const useWorkbench = create<State>((set, get) => ({
     const id = genId();
     const entry: Finding = {
       ...finding,
+      study:{...studyContext(get()),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/3",
+        output:digest([finding.summary,finding.report,finding.payload])},
       id,
       createdAt: new Date().toISOString(),
     };

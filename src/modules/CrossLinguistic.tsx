@@ -92,15 +92,16 @@ export default function CrossLinguistic() {
   const [word, setWord] = useState(
     () => useWorkbench.getState().moduleIntent?.focus ?? "",
   );
-  const [lang, setLang] = useState("");
-  const [th, setTh] = useState(0.55);
+  const saved = useWorkbench.getState().moduleIntent?.payload;
+  const [lang, setLang] = useState(typeof saved?.lang==="string"?saved.lang:"");
+  const [th, setTh] = useState(typeof saved?.th==="number"?saved.th:0.55);
   const [weights, setWeights] = useState<PhoneticWeights>({
-    ...DEFAULT_WEIGHTS,
+    ...DEFAULT_WEIGHTS,...(saved?.weights as Partial<PhoneticWeights>|undefined),
   });
   // Researcher-configurable phonetic class scheme (the genuinely-ambiguous
   // groupings). Default reproduces the original behavior exactly.
   const [scheme, setScheme] = useState<PhoneticScheme>({
-    ...DEFAULT_PHONETIC_SCHEME,
+    ...DEFAULT_PHONETIC_SCHEME,...(saved?.scheme as Partial<PhoneticScheme>|undefined),
   });
   const classes = useMemo(() => buildPhoneticClasses(scheme), [scheme]);
   // Comparison key for a reference entry, honoring the strip-notation toggle.
@@ -222,7 +223,7 @@ export default function CrossLinguistic() {
   // don't subscribe to intent changes.
   const initialIntent = useWorkbench.getState().moduleIntent;
   const [view, setView] = useState<"ranked" | "matrix">(
-    initialIntent?.tab === "matrix" ? "matrix" : "ranked",
+    initialIntent?.tab === "matrix" || saved?.view==="matrix" ? "matrix" : "ranked",
   );
 
   // Opened with a focused word (e.g. "Open in Cross-Linguistic" from a word's
@@ -631,7 +632,7 @@ export default function CrossLinguistic() {
                   .join("; ") || "none") +
                 `. [${provenance}]`
               }
-              payload={{ word: word.toUpperCase() }}
+              payload={{ word: word.toUpperCase(),lang,th,scheme,weights,view }}
               reportFn={() => {
                 type R = (typeof matrixRows)[number];
                 const cols: SnippetColumn<R>[] = [
@@ -837,7 +838,7 @@ export default function CrossLinguistic() {
                   .join("; ") || "none") +
                 `. [${provenance}]`
               }
-              payload={{ word: word.toUpperCase() }}
+              payload={{ word: word.toUpperCase(),lang,th,scheme,weights,view }}
               reportFn={() => {
                 const cap = 50;
                 const slice = matches.slice(0, cap);

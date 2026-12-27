@@ -271,26 +271,20 @@ function NoteEditor({
   const [pickerOpen, setPickerOpen] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
-  // Debounced autosave on body/title changes.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (title !== note.title || body !== note.body)
-        onSave({ title, body });
-    }, 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, body]);
+  // Capture the user event before navigation can unmount the editor.
+  function changeTitle(next:string){setTitle(next);onSave({title:next,body})}
+  function changeBody(next:string){setBody(next);onSave({title,body:next})}
 
   function insertAtCursor(text: string) {
     const ta = taRef.current;
     if (!ta) {
-      setBody((b) => b + text);
+      changeBody(body + text);
       return;
     }
     const start = ta.selectionStart ?? body.length;
     const end = ta.selectionEnd ?? body.length;
     const next = body.slice(0, start) + text + body.slice(end);
-    setBody(next);
+    changeBody(next);
     requestAnimationFrame(() => {
       ta.focus();
       const pos = start + text.length;
@@ -304,7 +298,7 @@ function NoteEditor({
         <input
           className="input"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => changeTitle(e.target.value)}
           placeholder="Note title"
           style={{ flex: 1, fontWeight: 600, fontSize: 14, minWidth: 200 }}
         />
@@ -355,7 +349,7 @@ function NoteEditor({
           ref={taRef}
           className="input"
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => changeBody(e.target.value)}
           placeholder="Write your thoughts here. Markdown is supported. Use + Reference to insert a link to any saved item."
           spellCheck
           style={{

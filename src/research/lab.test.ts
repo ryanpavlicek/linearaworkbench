@@ -46,7 +46,7 @@ describe("publication controls",()=>{
   it("withholds missing sounds and reproduces the reference search",()=>{
     const words=[...new Set(data.flatMap(r=>r.words.filter(w=>w.includes("-"))))];
     expect(words.filter(w=>missing(w).length)).toHaveLength(316);
-    expect(missing("SA-RA₂",{RA₂:"re"})).toEqual([]);
+    expect(missing("SA-RA₂",{"RA₂":"re"})).toEqual([]);
     const study=calibrate({words,map:PHONETIC_MAP,seed:271828,draws:2,threshold:.55,
       keys:Object.values(COMPARISON_LANGUAGES).flatMap(entries=>entries.map(x=>x.w))});
     expect(study.summary.map(x=>x.observed)).toEqual([677,272,3]);
