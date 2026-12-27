@@ -1,7 +1,7 @@
 import type { Inscription } from "../lib/types";
 import {objectId} from "./units";
 
-type Q = [bigint,bigint];
+export type Q = [bigint,bigint];
 function reduced(p:bigint,q:bigint):Q {
   let a=p<0n?-p:p,b=q;
   while(b){const rem=a%b;a=b;b=rem}
@@ -14,10 +14,10 @@ export function numberOf(raw:string): Q|null {
   if(d!==undefined&&(d===0n||d<=n))return null;
   return reduced(n,d??1n);
 }
-const plus = (a:Q,b:Q):Q=>reduced(a[0]*b[1]+a[1]*b[0],a[1]*b[1]);
-const diff = (a:Q,b:Q):Q=>plus(a,[-b[0],b[1]]);
-const label = ([n,d]:Q)=>n.toString()+(d===1n?"":"/"+d.toString());
-const zero:Q=[0n,1n];
+export const plus = (a:Q,b:Q):Q=>reduced(a[0]*b[1]+a[1]*b[0],a[1]*b[1]);
+export const diff = (a:Q,b:Q):Q=>plus(a,[-b[0],b[1]]);
+export const label = ([n,d]:Q)=>n.toString()+(d===1n?"":"/"+d.toString());
+export const zero:Q=[0n,1n];
 
 export function accounts(rows:Inscription[],window:number,includeApprox:boolean,bundled:boolean) {
   const results=[];

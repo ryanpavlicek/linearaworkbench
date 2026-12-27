@@ -11,7 +11,8 @@ import "./lab.css";
 
 const Signs=lazy(()=>import("./Signs"));
 const Comparison=lazy(()=>import("./Comparison"));
-const tabs=["Evidence","Sign images","Paradigms","Ledgers","Reading models","Controls"];
+const Accounts=lazy(()=>import("./Accounts"));
+const tabs=["Evidence","Sign images","Paradigms","Ledgers","Reading models","Controls","Account tests"];
 const seed=271828;
 type Selection={rows:Inscription[];focus:Inscription;bundled:boolean};
 
@@ -39,6 +40,7 @@ export default function Lab(){
     {tab===tabs[3]&&<Ledger {...props}/>}
     {tab===tabs[4]&&<Structure {...props} model/>}
     {tab===tabs[5]&&<Comparison {...props}/>}
+    {tab===tabs[6]&&<Accounts {...props}/>}
     </Suspense>
   </div>;
 }

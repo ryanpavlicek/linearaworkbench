@@ -4,6 +4,10 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 3.1.0 — 2026-12-27
+
+Compare five accounting rules using exact arithmetic. Inspect the contributing lines, erasures and abstentions. Withhold objects or sites and test shared fraction assignments across independent accounts.
+
 ## 3.0.3 — 2026-12-27
 
 Correct five whole numbers, move two displaced lines, and correct the support of ZA17. Document all 39 SigLA exceptions and group the two HT154J faces. Preserve unresolved readings and both original and revised values in the register.
