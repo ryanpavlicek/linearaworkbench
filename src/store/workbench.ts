@@ -459,7 +459,7 @@ export const useWorkbench = create<State>((set, get) => ({
         corpusProvenance.edition, normalized.inscriptions,
         finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
         Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
-      ]);
+      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap]);
       set({
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
@@ -517,7 +517,7 @@ export const useWorkbench = create<State>((set, get) => ({
         corpusProvenance.edition, normalized.inscriptions,
         finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
         Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
-      ]);
+      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap]);
       return {
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),

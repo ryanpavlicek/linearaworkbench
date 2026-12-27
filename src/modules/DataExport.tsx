@@ -1,3 +1,4 @@
+import {exportOriginal} from "../research/Recovery";
 import { useRef, useState } from "react";
 import { useWorkbench, getAllLanguages } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -6,9 +7,9 @@ import { phoneticDistance, wordToPhonetic } from "../lib/algorithms";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import { lookupPhonetic } from "../lib/signKeys";
 import {
-  applyBackup,
+  restoreBackup,olderCustomBackup,isRelatedLegacy,
   buildBackup,
-  clearAllWorkbenchData,
+  resetWorkspace,
   isBackupFile,
   summarizeBackup,
   type BackupFile,
@@ -18,7 +19,7 @@ import {
   buildCorpusExport,
   SCHEMA_VERSION,
 } from "../lib/corpusExport";
-import { currentEdition } from "../lib/persistence";
+import { currentEdition,whenCommitted } from "../lib/persistence";
 import { FolderSyncCard } from "../components/FolderSyncCard";
 import { VaultExportCard } from "../components/VaultExportCard";
 
@@ -331,13 +332,17 @@ export default function DataExport() {
   const [resetArmed, setResetArmed] = useState(false);
   const [resetText, setResetText] = useState("");
 
-  function doReset() {
-    const n = clearAllWorkbenchData();
+  async function doReset() {
+    const result=await resetWorkspace();
+    if(!result.ok){toast(result.error??"Reset failed.","error");return}
+    const n=result.cleared;
+    if(currentEdition()!=="bundled"){useWorkbench.getState().rehydrateFromStorage();toast("Cleared this edition.");return}
     toast(`Reset complete — ${n} stored items cleared. Reloading…`);
     setTimeout(() => location.reload(), 700);
   }
 
-  function downloadBackup() {
+  async function downloadBackup() {
+    if(!await whenCommitted()){toast("Resolve unsent edits before downloading a backup.","error");return}
     const file = buildBackup();
     const stamp = file.exportedAt.replace(/[-:T]/g, "").slice(0, 13);
     downloadFile(
@@ -369,9 +374,15 @@ export default function DataExport() {
     e.target.value = "";
   }
 
-  function doRestore(mode: RestoreMode) {
+  async function doRestore(mode: RestoreMode) {
     if (!pending) return;
-    const r = applyBackup(pending, mode);
+    let file=pending;
+    if(isRelatedLegacy(file)){
+      if(!window.confirm("Version 3.0.0 could share an ID between different sign inventories. Verify the original text and sign map first. Assign this backup to the current edition?"))return;
+      file={...file,workspaceId:currentEdition(),edition:currentEdition(),data:{...file.data}};
+      delete file.data["workspace-id"];
+    }
+    const r = await restoreBackup(file, mode);
     if (!r.ok && r.applied === 0) {
       toast(
         r.error ?? "Restore failed — existing browser data was preserved.",
@@ -380,6 +391,7 @@ export default function DataExport() {
       return;
     }
     setPending(null);
+    if(currentEdition()!=="bundled"){useWorkbench.getState().rehydrateFromStorage();toast("Restored this edition.");return}
     toast(
       `Restored ${r.applied} keys${mode === "replace" ? ` (replaced ${r.cleared})` : ""}. Reloading…`,
     );
@@ -559,6 +571,9 @@ export default function DataExport() {
         style={{ borderLeft: "3px solid var(--ac)", marginTop: 16 }}
       >
         <h4>Backup &amp; restore — your work</h4>
+        <button className="btn btn-outline btn-sm" onClick={()=>void exportOriginal().catch(()=>toast("No original records available.","error"))}>
+          Export pre-upgrade records for review
+        </button>
         <p className="sub" style={{ marginTop: 4 }}>
           Everything you create in the workbench lives in your browser's
           storage. <b>Download a backup</b> regularly — one JSON file with{" "}
@@ -593,6 +608,13 @@ export default function DataExport() {
         </div>
       </div>
 
+      {currentEdition()!=="bundled" && (
+        <button className="btn btn-outline" onClick={()=>{
+          const file=olderCustomBackup();
+          if(file)setPending(file);
+          else toast("No 3.0.0 browser records matched this corpus.");
+        }}>Review 3.0.0 records for this custom corpus</button>
+      )}
       <FolderSyncCard key={currentEdition()} onLoadBackup={setPending} />
 
       <VaultExportCard />

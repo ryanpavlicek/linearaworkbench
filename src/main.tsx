@@ -1,9 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { hydrateLocalState,isLocalStateEnabled } from "./lib/localBridge";
+import {initializeStorage} from "./lib/persistence";
 import "./styles.css";
 
 async function boot() {
+  await initializeStorage();
   const params=new URLSearchParams(window.location.search);
   const custom=params.get("corpus");
   // Resolve the edition before touching any backup, including a localhost bridge.

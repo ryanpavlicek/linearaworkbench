@@ -1,3 +1,4 @@
+import {whenCommitted} from "../lib/persistence";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { buildBackup, isBackupFile, type BackupFile } from "../lib/backup";
@@ -134,6 +135,7 @@ export function FolderSyncCard({
   // Shared write. `force` ignores the change-detection (used by manual backup).
   const writeBackup = useCallback(
     async (h: FileSystemDirectoryHandle, force: boolean): Promise<boolean> => {
+      if(!await whenCommitted()) throw new Error("There are unsaved edits.");
       if (filename !== folderBackupFilename()) throw new Error("The active corpus changed.");
       const file = buildBackup();
       const dataStr = JSON.stringify(file.data);
@@ -165,7 +167,7 @@ export function FolderSyncCard({
           return;
         }
       }
-      await writeBackup(handle, true);
+      if(!await writeBackup(handle, true))return;
       toast(`Backed up to ${handle.name}/${filename}`);
     } catch {
       toast("Couldn't write the backup file.", "error");

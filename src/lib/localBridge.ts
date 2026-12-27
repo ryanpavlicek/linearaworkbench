@@ -1,4 +1,4 @@
-import {currentEdition} from "./persistence";
+import {currentEdition,whenCommitted,unresolved} from "./persistence";
 let bridgeEdition:string|null=null;
 // Optional loopback bridge for `aegean workbench --state <workspace.json>`.
 // Active only when the page is served from localhost / 127.0.0.1 / ::1 and
@@ -19,7 +19,7 @@ let bridgeEdition:string|null=null;
 //    the browser copy or the file on disk.
 
 import {
-  applyBackup,
+  restoreBackup,
   buildBackup,
   clearAllWorkbenchData,
   getResearchDataSnapshot,
@@ -216,7 +216,7 @@ export function isLocalStateEnabled(): boolean {
 
 /** True only when automatic debounced PUTs are safe to send. */
 export function canAutoSave(): boolean {
-  if (!isLocalStateEnabled()) return false;
+  if (!isLocalStateEnabled() || unresolved() || (bridgeEdition!==null && bridgeEdition!==currentEdition())) return false;
   if (bridgeState.conflict !== null) return false;
   return (
     bridgeState.initStatus === "loaded" || bridgeState.initStatus === "absent"
@@ -421,7 +421,8 @@ export async function hydrateLocalState(): Promise<LocalStateInitResult> {
     };
   }
 
-  const report = applyBackup(raw, "replace", { strict: true });
+  const report = bridgeEdition===currentEdition() ? await restoreBackup(raw,"replace") :
+    {ok:false,skipped:0,error:"The corpus changed during the request."};
   if (!report.ok || report.skipped > 0) {
     const message =
       report.error ??
@@ -529,6 +530,7 @@ async function executeSinglePush(
   }
 
   if(bridgeEdition!==null&&bridgeEdition!==currentEdition())return {status:"skipped",reason:"not-ready"};
+  if(!await whenCommitted())return {status:"skipped",reason:"not-ready"};
   // Always build the backup fresh right before sending so retries or queued
   // pushes NEVER overwrite newer local edits with a stale snapshot.
   let backup: ReturnType<typeof buildBackup>;
@@ -846,10 +848,10 @@ export function pushLocalNotesToNewFile(): Promise<PushLocalStateResult> {
  * state file so the researcher starts fresh without seeding the new file.
  * Emits zero PUTs; future edits will create the file with `If-None-Match: *`.
  */
-export function discardLocalNotesForNewFile(): number {
+export function discardLocalNotesForNewFile(alreadyCleared=false): number {
   cancelDebounce();
   pendingFollowUp = null;
-  const cleared = clearAllWorkbenchData();
+  const cleared = alreadyCleared?0:clearAllWorkbenchData();
   const emptySnap = safeSnapshot();
   lastSyncedSnapshot = emptySnap;
   bootSnapshot = emptySnap;

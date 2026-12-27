@@ -8,7 +8,7 @@
 // Format is intentionally simple JSON so it can be inspected, hand-edited,
 // or migrated by anything that reads JSON.
 
-import { PREFIX,currentEdition,checkpoint } from "./persistence";
+import { PREFIX,currentEdition,checkpoint,oldCustomPrefix,whenCommitted,restoreChanges } from "./persistence";
 
 const BACKUP_VERSION = 1;
 export const BACKUP_KIND = "linear-a-workbench-backup";
@@ -40,12 +40,28 @@ export interface BackupFile {
 }
 
 /** Snapshot every prefixed key into a versioned backup object. */
-export function buildBackup(): BackupFile {
+export function buildBackup(){return fromStorage(PREFIX,currentEdition())}
+
+export function olderCustomBackup():BackupFile|null {
+  const prefix=oldCustomPrefix();
+  if(!prefix)return null;
+  const result=fromStorage(prefix,prefix.slice("linear-a-workbench-".length,-1));
+  return Object.keys(result.data).length?result:null;
+}
+
+export function isRelatedLegacy(file:BackupFile){
+  const prior=oldCustomPrefix()?.slice("linear-a-workbench-".length,-1);
+  return !!prior && file.edition===prior &&
+    (file.workspaceId===undefined || file.workspaceId===prior) &&
+    (file.data["workspace-id"]===undefined || file.data["workspace-id"]===prior);
+}
+
+function fromStorage(prefix:string,edition:string): BackupFile {
   const data = Object.create(null) as Record<string, unknown>;
   for (let i = 0; i < localStorage.length; i++) {
     const fullKey = localStorage.key(i);
-    if (!fullKey || !fullKey.startsWith(PREFIX)) continue;
-    const key = fullKey.slice(PREFIX.length);
+    if (!fullKey || !fullKey.startsWith(prefix)) continue;
+    const key = fullKey.slice(prefix.length);
     if (!key || FORBIDDEN_KEYS.has(key)) continue;
     const raw = localStorage.getItem(fullKey);
     if (raw === null) continue;
@@ -62,8 +78,8 @@ export function buildBackup(): BackupFile {
   }
   return {
     kind: BACKUP_KIND,
-    edition: currentEdition(),
-    workspaceId: currentEdition(),
+    edition,
+    workspaceId: edition,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     app: { name: "Linear A Research Workbench" },
@@ -369,7 +385,7 @@ export function applyBackup(
   if(ok){
     const final=new Map(staged);
     for(const k of new Set([...previous.keys(),...final.keys()]))
-      checkpoint(k.slice(PREFIX.length),final.get(k)??null,previous.get(k)??priorForMerge.get(k)??null);
+      checkpoint(k.slice(PREFIX.length),final.get(k)??null);
   }
   return {
     applied,
@@ -394,8 +410,47 @@ export function clearAllWorkbenchData(): number {
     const k = localStorage.key(i);
     if (k && k.startsWith(PREFIX)) toRemove.push(k);
   }
-  for (const k of toRemove){ localStorage.removeItem(k);checkpoint(k.slice(PREFIX.length),null,null); }
+  for (const k of toRemove){ localStorage.removeItem(k);checkpoint(k.slice(PREFIX.length),null); }
   return toRemove.length;
+}
+
+/** Browser restores and resets run in one transaction. Keep the synchronous
+ * API for environments with no IndexedDB and old callers. */
+export async function restoreBackup(file:BackupFile,mode:RestoreMode):Promise<RestoreReport>{
+  const fail=(error:string):RestoreReport=>({ok:false,error,applied:0,skipped:0,cleared:0});
+  const prefix=PREFIX;
+  if(!await whenCommitted(prefix))return fail("Resolve unsaved work before restoring this backup.");
+  if(typeof indexedDB==="undefined")return applyBackup(file,mode,{strict:true});
+  if(!isBackupFile(file))return fail("Backup payload failed schema validation.");
+  const markers=[file.edition,file.workspaceId,file.data["workspace-id"]].filter(id=>id!==undefined);
+  if(markers.length?markers.some(id=>id!==currentEdition()):currentEdition()!=="bundled")
+    return fail("Backup belongs to a different corpus edition.");
+  try{
+    const incoming=new Map<string,string|null>();
+    for(const [key,value] of Object.entries(file.data)){
+      if(!key||FORBIDDEN_KEYS.has(key))return fail("Invalid backup key.");
+      const raw=typeof value==="string"?value:JSON.stringify(value);
+      if(typeof raw!=="string")return fail("Invalid backup value.");
+      incoming.set(key,raw);
+    }
+    const applied=incoming.size;
+    let cleared=0;
+    if(mode==="replace")for(let i=0;i<localStorage.length;i++){
+      const full=localStorage.key(i);
+      if(full?.startsWith(prefix)){
+        cleared++;
+        const key=full.slice(prefix.length);
+        if(!incoming.has(key))incoming.set(key,null);
+      }
+    }
+    const changes=[...incoming].map(([key,raw])=>({key,raw,baseline:localStorage.getItem(prefix+key)}));
+    await restoreChanges(changes);
+    return {ok:true,applied,cleared,skipped:0};
+  }catch(err){return fail("Restore failed. Check available storage and other open tabs. "+String(err))}
+}
+
+export async function resetWorkspace(){
+  return restoreBackup({...buildBackup(),data:{}},"replace");
 }
 
 /** Summarize what a backup contains, for the confirm-before-restore UI. */
