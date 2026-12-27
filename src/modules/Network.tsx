@@ -1,3 +1,4 @@
+import { amount, textInput, flag } from "../lib/findingContext";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -70,15 +71,11 @@ export default function Network() {
   const wordIndex = scoped.wordIndex;
   // A "Graph" pivot from the Co-occurrence table lands focused on its word.
   const initialIntent = useWorkbench.getState().moduleIntent;
-  const [topN, setTopN] = useState(60);
-  const [minJoint, setMinJoint] = useState(3);
-  const [focusWord, setFocusWord] = useState<string | null>(
-    initialIntent?.focus?.toUpperCase().trim() || null,
-  );
-  const [nodeQuery, setNodeQuery] = useState(
-    initialIntent?.focus?.toUpperCase().trim() ?? "",
-  );
-  const [colorByCommunity, setColorByCommunity] = useState(false);
+  const [topN, setTopN] = useState(() => amount("topN", 60, 1, 200));
+  const [minJoint, setMinJoint] = useState(() => amount("minJoint", 3));
+  const [focusWord, setFocusWord] = useState<string | null>(() => textInput("focusWord", initialIntent?.focus?.toUpperCase().trim() || null));
+  const [nodeQuery, setNodeQuery] = useState(() => textInput("nodeQuery", initialIntent?.focus?.toUpperCase().trim() ?? ""));
+  const [colorByCommunity, setColorByCommunity] = useState(() => flag("colorByCommunity", false));
 
   const svgRef = useRef<SVGSVGElement>(null);
   const nodesRef = useRef<Node[]>([]);
@@ -479,7 +476,7 @@ export default function Network() {
           moduleLabel="Co-occurrence Network"
           defaultTitle="Co-occurrence network"
           summary={findingSummary}
-          payload={{ topN, minJoint }}
+          payload={{ topN, minJoint, focusWord, nodeQuery, colorByCommunity }}
           reportFn={() => {
             const slice = pairs.slice(0, 50).map((p, i) => ({
               ...p,

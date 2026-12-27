@@ -1,8 +1,7 @@
-// localStorage remains the immediate bridge/file mirror. Each change is also
-// journalled by edition in a serialized IndexedDB transaction. On conflict,
-// retain the unsent document separately instead of overwriting another edit.
-type Item={id:string};
-type Merge={raw:string;conflict:boolean};
+// Retain 3.0 journal entries and session drafts. New edits and restores
+// serialize through a single read/write transaction shared across tabs.
+import {mergeRecords} from "../lib/mergeResearch";
+export {mergeRecords} from "../lib/mergeResearch";
 const drafts=new Map<string,string>();
 let db:Promise<IDBDatabase>|undefined;
 const sessionPrefix="law-unsent:";
@@ -15,35 +14,25 @@ export function digest(value:unknown){
   }
   return (a>>>0).toString(16)+"-"+(b>>>0).toString(16);
 }
-export function mergeRecords(before:string|null,current:string|null,next:string):Merge{
-  if(before===current||current===next)return {raw:next,conflict:false};
-  const bad={raw:next,conflict:true};
-  try{
-    const parse=(raw:string|null)=>{
-      const a:unknown=JSON.parse(raw??"[]");
-      if(!Array.isArray(a)||a.some(v=>!v||typeof v.id!=="string"||!v.id))throw Error();
-      const m=new Map((a as Item[]).map(v=>[v.id,v]));
-      if(m.size!==a.length)throw Error();
-      return m;
+
+type Raw=string|null;
+export type Change={key:string; baseline:Raw; raw:Raw; merge?:boolean};
+type Entry={raw:Raw; previous:Raw; at:string};
+function open() {
+  if(!db) db=new Promise<IDBDatabase>((resolve,reject)=>{
+    const request=indexedDB.open("linear-a-workbench-journal",2);
+    request.onupgradeneeded=()=>{
+      const conn=request.result;
+      for(const table of ["edits","original"]) if(!conn.objectStoreNames.contains(table)) conn.createObjectStore(table);
     };
-    const original=parse(before),remote=parse(current),mine=parse(next);
-    const merged=new Map(mine);
-    const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
-    for(const id of new Set([...original.keys(),...remote.keys(),...mine.keys()])){
-      const old=original.get(id),other=remote.get(id),local=mine.get(id);
-      if(equal(old,other)||equal(other,local))continue;
-      if(!equal(old,local))return bad;
-      if(other)merged.set(id,other);else merged.delete(id);
-    }
-    return {raw:JSON.stringify([...merged.values()]),conflict:false};
-  }catch{return bad}
-}
-function open(){
-  if(!db)db=new Promise<IDBDatabase>((resolve,reject)=>{
-    const q=indexedDB.open("linear-a-workbench-journal",1);
-    q.onupgradeneeded=()=>q.result.createObjectStore("edits");
-    q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
-  });
+    request.onsuccess=()=>{
+      const conn=request.result;
+      conn.onversionchange=()=>{conn.close();db=undefined};
+      resolve(conn);
+    };
+    request.onerror=()=>reject(request.error);
+    request.onblocked=()=>reject(Error("Close any older Workbench tabs to finish upgrading storage."));
+  }).catch((error:unknown)=>{db=undefined;throw error});
   return db;
 }
 export function keep(key:string,raw:string){
@@ -65,26 +54,127 @@ export function releaseDraft(prefix:string){
     drafts.delete(k);try{sessionStorage.removeItem(sessionPrefix+k)}catch{ /* optional */ }
   }
 }
+
+function removeDraft(key:string) {
+  drafts.delete(key);
+  try{sessionStorage.removeItem(sessionPrefix+key)}catch{ /* memory only */ }
+}
 let queue=Promise.resolve();
-export function journal(key:string,raw:string|null,previous:string|null) {
-  if(typeof indexedDB==="undefined")return;
-  queue=queue.then(async()=>{
+let outstanding=0;
+export function busy(){return outstanding>0}
+export async function settled(){
+  let current;
+  do {current=queue;await current} while(current!==queue);
+}
+function serialize(run:()=>Promise<void>) {
+  outstanding++;
+  const task=queue.then(run).finally(()=>{outstanding--});
+  queue=task.catch(()=>{ /* callers handle their own errors */ });
+  return task;
+}
+function mirror(key:string,value:Raw) {
+  if(value===null)localStorage.removeItem(key);
+  else localStorage.setItem(key,value);
+}
+
+// Take the first copy before editing, including the old journal where present.
+// Never substitute a different stored record silently for a divergent mirror.
+export function initialize(prefix:string,keys:ReadonlySet<string>){
+  if(typeof indexedDB==="undefined")return Promise.resolve();
+  return serialize(async()=>{
     const conn=await open();
     await new Promise<void>((resolve,reject)=>{
-      const tx=conn.transaction("edits","readwrite");
-      const store=tx.objectStore("edits");
-      if(raw===null)store.delete(key);
-      else store.put({raw,previous,at:new Date().toISOString()},key);
-      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+      const tx=conn.transaction(["edits","original"],"readwrite");
+      const edits=tx.objectStore("edits"), original=tx.objectStore("original");
+      tx.oncomplete=()=>resolve();
+      tx.onabort=()=>reject(tx.error??Error("Migration failed"));
+      for(const name of keys) {
+        const key=prefix+name;
+        const previous=original.getKey(key);
+        const record=edits.get(key);
+        record.onsuccess=()=>{
+          try{
+            const row=record.result as Entry|undefined;
+            const raw=localStorage.getItem(key);
+            if(previous.result===undefined){
+              if(raw!==null||row)original.put({raw,journal:row??null},key);
+              if(!row && raw!==null)edits.put({raw,previous:null,at:new Date().toISOString()},key);
+            }
+            if(row && row.raw!==raw){
+              if(raw===null)mirror(key,row.raw);
+              else if(!pending(prefix)[name])keep(key,raw);
+            }
+          }catch{tx.abort()}
+        };
+      }
     });
-  }).catch(()=>{if(raw!==null)keep(key,raw)});
+  });
 }
-export async function archive(prefix:string) {
+
+// Every optimistic check runs inside the IndexedDB lock. Update the synchronous
+// compatibility mirror only after all checks succeed. Roll it back on abort.
+export function commitBatch(prefix:string, changes:Change[], protectedKeys:ReadonlySet<string>, retry=false) {
+  return serialize(async()=>{
+    const conn=await open();
+    await new Promise<void>((resolve,reject)=>{
+      const tx=conn.transaction(["edits","original"],"readwrite");
+      const edits=tx.objectStore("edits"),original=tx.objectStore("original");
+      const saved=new Map<string,Entry|undefined>();
+      const undo=new Map<string,{before:Raw;after:Raw}>();
+      let failure:unknown;
+      tx.onabort=()=>{
+        for(const [key,{before,after}] of [...undo].reverse()){
+          try{if(localStorage.getItem(key)===after)mirror(key,before)}catch{if(before!==null)keep(key,before)}
+        }
+        reject(failure??tx.error??Error("Research transaction failed."));
+      };
+      tx.oncomplete=()=>{
+        if(retry)for(const {key} of changes)removeDraft(prefix+key);
+        resolve();
+      };
+      for(const {key} of changes){
+        if(!protectedKeys.has(key))continue;
+        const get=edits.get(prefix+key);
+        get.onsuccess=()=>saved.set(key,get.result);
+      }
+      // Requests on the same transaction run in order.
+      const ready=original.getKey(prefix);
+      ready.onsuccess=()=>{
+        try{
+          const writes=new Map<string,Raw>();
+          const at=new Date().toISOString();
+          for(const change of changes) {
+            const {key,baseline,merge}=change;
+            const full=prefix+key, before=localStorage.getItem(full);
+            const row=saved.get(key);
+            let raw=change.raw;
+            if(row && row.raw!==before)throw Error("The saved data and browser copy disagree.");
+            if(before!==baseline && before!==raw) {
+              if(!merge||raw===null)throw Error("Another tab changed this research.");
+              const result=mergeRecords(baseline,before,raw,key);
+              if(result.conflict)throw Error("Another tab changed the same record.");
+              raw=result.raw;
+            }
+            if(protectedKeys.has(key)){
+              if(!row && before!==null)original.put({raw:before,journal:null},full);
+              edits.put({raw,previous:before,at},full);
+            }
+            writes.set(full,raw);
+            undo.set(full,{before,after:raw});
+          }
+          for(const [key,value] of writes)if(value===null)mirror(key,null);
+          for(const [key,value] of writes)if(value!==null)mirror(key,value);
+        }catch(error){failure=error;tx.abort()}
+      };
+    });
+  });
+}
+export async function archive(prefix:string,table:"edits"|"original"="edits") {
   await queue;
   const conn=await open();
   return new Promise<Record<string,unknown>>((resolve,reject)=>{
     const out:Record<string,unknown>=Object.create(null);
-    const q=conn.transaction("edits").objectStore("edits").openCursor();
+    const q=conn.transaction(table).objectStore(table).openCursor();
     q.onsuccess=()=>{
       const c=q.result;
       if(!c){resolve(out);return}

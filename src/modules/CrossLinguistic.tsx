@@ -1,3 +1,4 @@
+import {whenCommitted} from "../lib/persistence";
 import {useJob} from "../research/useJob";
 import { missing } from "../research/units";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -306,9 +307,9 @@ export default function CrossLinguistic() {
   // One sort hook per table. Default direction is "desc" with score-based
   // accessors returning (1 - dist), so the highest-score rows naturally land
   // at the top and the visual ▾ indicator means "best first".
-  const matrixSort = useSort("score", "desc");
-  const rankedSort = useSort("score", "desc");
-  const bulkSort = useSort("score", "desc");
+  const matrixSort = useSort("score", "desc", "matrixSort");
+  const rankedSort = useSort("score", "desc", "rankedSort");
+  const bulkSort = useSort("score", "desc", "bulkSort");
 
   const sortedMatrixRows = useMemo(
     () =>
@@ -372,6 +373,7 @@ export default function CrossLinguistic() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weights, th, scheme, lang, words, hyp, allLangs]);
 
+  const [replaceReading,allowReplacement]=useState(false);
   const [review,setReview] = useState<{la:string; citation:string; meaning:string}|null>(null);
   const [confidence,setConfidence] = useState<Confidence|"">("");
   const unresolved = missing(word.toUpperCase().trim(),hyp);
@@ -381,19 +383,21 @@ export default function CrossLinguistic() {
   ) {
     const laU = la.toUpperCase().trim();
     if (!laU || !m.meaning) return;
+    allowReplacement(false);
     setConfidence("");
     setReview({la:laU,meaning:m.meaning,citation:languageLabel(m.lang)+" • "+m.word+" • "+m.meaning+
       " • distance "+m.dist.toFixed(3)+" • "+provenance});
   }
-  function confirm() {
+  async function confirm() {
     if(!confidence || !review) return;
     const {la,meaning,citation}=review;
     const old=useWorkbench.getState().annotations.find(a=>a.target.kind==="word"&&a.target.value===la);
     upsertAnnotation({kind:"word",value:la},{
-      proposedMeaning: old?.proposedMeaning || meaning,
-      confidence:old?.proposedMeaning ? old.confidence : confidence,
+      proposedMeaning: old&&!replaceReading ? old.proposedMeaning : meaning,
+      confidence:old&&!replaceReading ? old.confidence : confidence,
       notes:[old?.notes, citation+" • reviewer confidence "+confidence].filter(Boolean).join("\n"),
     });
+    if(!await whenCommitted()){toast("Comparison has unsent edits.","error");return}
     toast("Saved reviewed comparison for "+la);
     setReview(null);
   }
@@ -406,7 +410,9 @@ export default function CrossLinguistic() {
       {word.trim() && unresolved.length>0 && <p role="status">Reading needed for {unresolved.join(", ")}. Set an explicit value in Sound Shift to enable scoring.</p>}
       {review && <div className="callout" role="dialog" aria-label="Review comparison">
         <h4>Review {review.la}</h4><p>{review.citation}</p>
-        <p>Existing meanings and confidence are retained. This comparison will be added to your notes.</p>
+        <p>This comparison will be appended to the notes. Existing meanings and confidence are kept by default.</p>
+        <label><input type="checkbox" checked={replaceReading} onChange={e=>allowReplacement(e.target.checked)}/>
+          Replace any existing meaning and confidence with this proposal</label>
         <label>Confidence <select value={confidence} onChange={e=>setConfidence(e.target.value as Confidence)}>
         <option value="">Choose…</option>{["low","medium","high"].map(v=><option key={v}>{v}</option>)}</select></label>
         <button className="btn" disabled={!confidence} onClick={confirm}>Save reviewed comparison</button>
@@ -616,7 +622,7 @@ export default function CrossLinguistic() {
                   .join("; ") || "none") +
                 `. [${provenance}]`
               }
-              payload={{ word: word.toUpperCase(),lang,th,scheme,weights,view }}
+              payload={{ word: word.toUpperCase(),lang,th,scheme,weights,view,matrixSort:matrixSort.sort,rankedSort:rankedSort.sort,bulkSort:bulkSort.sort }}
               reportFn={() => {
                 type R = (typeof matrixRows)[number];
                 const cols: SnippetColumn<R>[] = [
@@ -822,7 +828,7 @@ export default function CrossLinguistic() {
                   .join("; ") || "none") +
                 `. [${provenance}]`
               }
-              payload={{ word: word.toUpperCase(),lang,th,scheme,weights,view }}
+              payload={{ word: word.toUpperCase(),lang,th,scheme,weights,view,matrixSort:matrixSort.sort,rankedSort:rankedSort.sort,bulkSort:bulkSort.sort }}
               reportFn={() => {
                 const cap = 50;
                 const slice = matches.slice(0, cap);

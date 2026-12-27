@@ -1,3 +1,4 @@
+import { textInput, option, amount, flag } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -37,14 +38,14 @@ export default function Similarity() {
   const inscriptions = useScopedCorpus().inscriptions;
   const hypothesis = useWorkbench((s) => s.hypothesis);
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
-  const [pivot, setPivot] = useState("");
-  const [minWords, setMinWords] = useState(3);
-  const [sameSite, setSameSite] = useState(false);
-  const [samePeriod, setSamePeriod] = useState(false);
-  const [mode, setMode] = useState<Mode>("exact");
+  const [pivot, setPivot] = useState(() => textInput("pivot", ""));
+  const [minWords, setMinWords] = useState(() => amount("minWords", 3));
+  const [sameSite, setSameSite] = useState(() => flag("sameSite", false));
+  const [samePeriod, setSamePeriod] = useState(() => flag("samePeriod", false));
+  const [mode, setMode] = useState<Mode>(() => option("mode", "exact", ["exact","skeleton"]));
   const [picker, setPicker] = useState("");
-  const [view, setView] = useState<"pivot" | "clusters">("pivot");
-  const [clusterThreshold, setClusterThreshold] = useState(0.5);
+  const [view, setView] = useState<"pivot" | "clusters">(() => option("view", "pivot", ["pivot","clusters"]));
+  const [clusterThreshold, setClusterThreshold] = useState(() => amount("clusterThreshold", 0.5, 0, 1, false));
 
   // In skeleton mode, transform every multi-sign word to its consonant
   // skeleton (vowels stripped, signs joined) before comparison. Words like
@@ -481,7 +482,7 @@ export default function Similarity() {
                 moduleLabel="Similarity"
                 defaultTitle={findingTitle}
                 summary={findingSummary}
-                payload={{ pivot, mode, minWords, sameSite, samePeriod }}
+                payload={{ pivot, mode, minWords, sameSite, samePeriod, view, clusterThreshold, sort }}
                 reportFn={() => {
                   const cap = 50;
                   const ranked = results.slice(0, cap).map((r, i) => ({

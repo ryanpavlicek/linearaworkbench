@@ -16,6 +16,17 @@
 // Callers must feature-detect with isFolderSyncSupported() and fall back to
 // the existing download/upload backup.
 
+import { currentEdition } from "./persistence";
+
+function qualified(name: string) {
+  const edition = currentEdition();
+  return edition === "bundled" ? name : name + "-" + edition;
+}
+
+export function folderBackupFilename() {
+  return qualified("linear-a-workbench-backup") + ".json";
+}
+
 // Stable filename — a single rolling backup the cloud provider versions for
 // us, rather than the app accumulating timestamped copies in the folder.
 export const FOLDER_BACKUP_FILENAME = "linear-a-workbench-backup.json";
@@ -41,7 +52,7 @@ const DEFAULT_SETTINGS: SyncSettings = {
 
 export function loadSyncSettings(): SyncSettings {
   try {
-    const raw = localStorage.getItem(SYNC_SETTINGS_KEY);
+    const raw = localStorage.getItem(qualified(SYNC_SETTINGS_KEY));
     if (!raw) return { ...DEFAULT_SETTINGS };
     return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
   } catch {
@@ -51,7 +62,7 @@ export function loadSyncSettings(): SyncSettings {
 
 export function saveSyncSettings(s: SyncSettings): void {
   try {
-    localStorage.setItem(SYNC_SETTINGS_KEY, JSON.stringify(s));
+    localStorage.setItem(qualified(SYNC_SETTINGS_KEY), JSON.stringify(s));
   } catch {
     /* ignore quota / private-mode errors */
   }
@@ -116,11 +127,12 @@ interface DirectoryPickerWindow {
 /** Open the OS folder picker and remember the chosen folder. Returns null if
  *  unsupported or the user cancels. */
 export async function pickBackupFolder(): Promise<DirHandle | null> {
+  const key = qualified(HANDLE_KEY);
   const picker = (window as unknown as DirectoryPickerWindow).showDirectoryPicker;
   if (!picker) return null;
   try {
     const handle = await picker({ id: "linear-a-backup", mode: "readwrite" });
-    await idbReq("readwrite", (s) => s.put(handle, HANDLE_KEY));
+    await idbReq("readwrite", (s) => s.put(handle, key));
     return handle;
   } catch {
     return null; // user dismissed the picker
@@ -130,7 +142,7 @@ export async function pickBackupFolder(): Promise<DirHandle | null> {
 export async function getStoredFolderHandle(): Promise<DirHandle | null> {
   try {
     return (await idbReq<DirHandle | undefined>("readonly", (s) =>
-      s.get(HANDLE_KEY),
+      s.get(qualified(HANDLE_KEY)),
     )) ?? null;
   } catch {
     return null;
@@ -139,7 +151,7 @@ export async function getStoredFolderHandle(): Promise<DirHandle | null> {
 
 export async function clearStoredFolderHandle(): Promise<void> {
   try {
-    await idbReq("readwrite", (s) => s.delete(HANDLE_KEY));
+    await idbReq("readwrite", (s) => s.delete(qualified(HANDLE_KEY)));
   } catch {
     /* ignore */
   }

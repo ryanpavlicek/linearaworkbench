@@ -32,7 +32,7 @@ export default function CorpusBrowser() {
   const initialIntent = useWorkbench.getState().moduleIntent;
 
   const [tab, setTab] = useState<Tab>(
-    initialIntent?.tab === "glyph"
+    initialIntent?.payload?.tab === "glyph" || initialIntent?.tab === "glyph"
       ? "glyph"
       : initialIntent?.tab === "imagery"
         ? "imagery"
@@ -191,7 +191,7 @@ export default function CorpusBrowser() {
 
   // ── By-glyph tab ──────────────────────────────────────────────────────
   const [selectedSign, setSelectedSign] = useState<string | null>(
-    initialIntent?.tab === "glyph" ? (initialIntent.focus ?? null) : null,
+    typeof initialIntent?.payload?.sign==="string" ? initialIntent.payload.sign : initialIntent?.tab === "glyph" ? (initialIntent.focus ?? null) : null,
   );
   const [signFilter, setSignFilter] = useState("");
 

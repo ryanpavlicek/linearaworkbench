@@ -1,3 +1,4 @@
+import { textInput, amount, option } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useScopedCorpus } from "../store/scope";
 import { useWorkbench } from "../store/workbench";
@@ -46,9 +47,9 @@ function dominant(d: Stat): "first" | "mid" | "last" {
 export default function PositionalGrammar() {
   const inscriptions = useScopedCorpus().inscriptions;
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
-  const [q, setQ] = useState("");
-  const [minCount, setMinCount] = useState(3);
-  const [bias, setBias] = useState<Bias>("any");
+  const [q, setQ] = useState(() => textInput("q", ""));
+  const [minCount, setMinCount] = useState(() => amount("minCount", 3));
+  const [bias, setBias] = useState<Bias>(() => option("bias", "any", ["any","first","mid","last"]));
   const { sort, toggle, sortRows } = useSort("count", "desc");
 
   const { all, posTotals } = useMemo(() => {
@@ -258,7 +259,7 @@ export default function PositionalGrammar() {
               : "Positional grammar"
           }
           summary={findingSummary}
-          payload={{ q, minCount, bias }}
+          payload={{ q, minCount, bias, sort }}
           reportFn={() => {
             const cap = 80;
             const slice = display.slice(0, cap);

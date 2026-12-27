@@ -1,3 +1,6 @@
+import {sha256} from "@noble/hashes/sha2";
+import {bytesToHex} from "@noble/hashes/utils";
+import {matches} from "../lib/scopeSelection";
 import {digest} from "../research/journal";
 import {WORKBENCH_VERSION} from "../lib/citations";
 import { create } from "zustand";
@@ -38,6 +41,7 @@ import {
   type CorpusProvenance,
 } from "../lib/corpusProvenance";
 import {
+  getActivePhoneticMap,
   resetActivePhoneticMap,
   setActivePhoneticMap,
 } from "../lib/signKeys";
@@ -303,11 +307,25 @@ function syncScriptEnvironment(
   });
 }
 
+const corpusHashes=new WeakMap<CorpusIndex,string>();
 export function studyContext(state:State){
+  const {scope,corpus}=state;
+  let hash=corpusHashes.get(corpus);
+  if(!hash){
+    hash=bytesToHex(sha256(JSON.stringify([state.scriptId,state.corpusProvenance,
+      corpus.inscriptions,corpus.signs,getActivePhoneticMap()])));
+    corpusHashes.set(corpus,hash);
+  }
+  const group=state.collections.find(c=>c.id===scope.collectionId);
+  const members=scope.collectionId===null?null:new Set((group?.items??[]).filter(it=>it.kind==="inscription").map(it=>it.value));
+  const selectedIds=corpus.inscriptions.filter(ins=>matches(ins,scope,members)).map(ins=>ins.id);
   return {
-    corpus:digest([state.corpusProvenance,state.corpus.inscriptions,state.corpus.signs]),
-    selection:digest([state.scope,state.collections.find(c=>c.id===state.scope.collectionId)]),
+    corpus:hash,
+    selection:digest([scope,selectedIds]),
+    selectedIds,
     settings:digest([state.settings,state.hypothesis,state.customLanguages,state.tabletCategories]),
+    dependencies:digest([state.annotations,state.overrideEvidence,state.savedHypotheses,loadJson(KEYS.savedQueries,[])]),
+    overrides:{...state.hypothesis},evidence:{...state.overrideEvidence},
   };
 }
 function researchState(){
@@ -453,7 +471,12 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
-      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
+      const changed = selectEdition([
+        scriptId, corpusProvenance.datasetId ?? corpusProvenance.datasetName,
+        corpusProvenance.edition, normalized.inscriptions,
+        finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
+        Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
+      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap]);
       set({
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
@@ -506,7 +529,12 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
-      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
+      const changed = selectEdition([
+        scriptId, corpusProvenance.datasetId ?? corpusProvenance.datasetName,
+        corpusProvenance.edition, normalized.inscriptions,
+        finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
+        Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
+      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap]);
       return {
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
@@ -884,7 +912,7 @@ export const useWorkbench = create<State>((set, get) => ({
     const id = genId();
     const entry: Finding = {
       ...finding,
-      study:{...studyContext(get()),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/3",
+      study:{...studyContext(get()),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/3.0.1",
         output:digest([finding.summary,finding.report,finding.payload])},
       id,
       createdAt: new Date().toISOString(),

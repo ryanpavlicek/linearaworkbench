@@ -1,3 +1,4 @@
+import { option, textInput, flag } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { isScopeActive, useScopedCorpus } from "../store/scope";
@@ -102,18 +103,18 @@ export default function Diachronic() {
   );
   const setScope = useWorkbench((s) => s.setScope);
   const toast = useWorkbench((s) => s.toast_show);
-  const [unit, setUnit] = useState<Unit>("words");
-  const [phaseA, setPhaseA] = useState("MM");
-  const [phaseB, setPhaseB] = useState("LM");
+  const [unit, setUnit] = useState<Unit>(() => option("unit", "words", ["words","signs"]));
+  const [phaseA, setPhaseA] = useState(() => textInput("phaseA", "MM"));
+  const [phaseB, setPhaseB] = useState(() => textInput("phaseB", "LM"));
   // Off by default: comparing phases normally wants the whole corpus, and
   // "Use phase as scope" would otherwise feed the module its own output.
   // Turning it on enables conditioned diachrony ("Haghia Triada only:
   // MM vs LM").
-  const [respectScope, setRespectScope] = useState(false);
+  const [respectScope, setRespectScope] = useState(() => flag("respectScope", false));
   // Rank distinctive items by raw log-ratio (size of the difference) or by
   // G² (strength of the evidence) — the remedy for the lopsided-sample
   // caveat below.
-  const [bySignificance, setBySignificance] = useState(false);
+  const [bySignificance, setBySignificance] = useState(() => flag("bySignificance", false));
   const inscriptions = respectScope ? scopedInscriptions : allInscriptions;
 
   // Materialize a phase's matching inscriptions as a temp collection and set
@@ -168,7 +169,7 @@ export default function Diachronic() {
 
   // Trajectory: one item's rate across EVERY dated phase in chronological
   // order — the finer-grained story behind the two-phase comparison.
-  const [trajItem, setTrajItem] = useState("");
+  const [trajItem, setTrajItem] = useState(() => textInput("trajItem", ""));
   const trajectory = useMemo(() => {
     const item = trajItem.toUpperCase().trim();
     if (!item) return null;
@@ -432,7 +433,7 @@ export default function Diachronic() {
           moduleLabel="Diachronic (MM/LM)"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ unit, phaseA, phaseB }}
+          payload={{ unit, phaseA, phaseB, respectScope, bySignificance, trajItem }}
           reportFn={() => {
             // Capture the distinctive table on both sides. We tile A-leaning
             // and B-leaning together so the finding tells the full story.

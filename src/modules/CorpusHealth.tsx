@@ -17,6 +17,7 @@ import { useSort, SortHeader } from "../components/sort";
 const DAMAGE_RE = /[[\]?𐝫]/u;
 
 export default function CorpusHealth() {
+  const scriptId = useWorkbench((s) => s.scriptId);
   const corpus = useWorkbench((s) => s.corpus);
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
 
@@ -43,7 +44,7 @@ export default function CorpusHealth() {
       if (i.support) support++;
       if (i.images.length > 0 || i.facsimileImages.length > 0) images++;
       if (i.translations.some((t, k) => t !== i.words[k])) translated++;
-      if (heuristicCategory(i) !== "other") classified++;
+      if (heuristicCategory(i, scriptId) !== "other") classified++;
       let tabletDamaged = false;
       for (const w of i.words) {
         tokens++;
@@ -73,7 +74,7 @@ export default function CorpusHealth() {
       damagedTablets,
       damagedTokens,
     };
-  }, [corpus]);
+  }, [corpus, scriptId]);
 
   const { sort, toggle, sortRows } = useSort("tablets", "desc");
   const siteRows = useMemo(() => {

@@ -1,3 +1,4 @@
+import { option, amount, textInput } from "../lib/findingContext";
 import { Fragment, useMemo, useState, useEffect } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import { useScopedMultiWords } from "../store/scope";
@@ -144,11 +145,11 @@ function findMinimalPairs(
 
 export default function MinimalPairs() {
   const words = useScopedMultiWords();
-  const [posFilter, setPosFilter] = useState<PositionFilter>("any");
-  const [lenFilter, setLenFilter] = useState<LenFilter>("any");
-  const [minPairs, setMinPairs] = useState(1);
-  const [q, setQ] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"any" | PhonoType>("any");
+  const [posFilter, setPosFilter] = useState<PositionFilter>(() => option("posFilter", "any", ["any","initial","medial","final"]));
+  const [lenFilter, setLenFilter] = useState<LenFilter>(() => option("lenFilter", "any", ["any","2","3","4","5plus"]));
+  const [minPairs, setMinPairs] = useState(() => amount("minPairs", 1));
+  const [q, setQ] = useState(() => textInput("q", ""));
+  const [typeFilter, setTypeFilter] = useState<"any" | PhonoType>(() => option("typeFilter", "any", ["any","vowel","consonant","both","opaque"]));
   const [expanded, setExpanded] = useState<string | null>(null);
   const [baseline, setBaseline] = useState<{
     mean: number;
@@ -447,7 +448,7 @@ export default function MinimalPairs() {
           moduleLabel="Minimal Pairs"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ posFilter, lenFilter, minPairs, q }}
+          payload={{ posFilter, lenFilter, minPairs, q, typeFilter, sort }}
           reportFn={() => {
             const cap = 100;
             const slice = sorted.slice(0, cap);

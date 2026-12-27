@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkPlus } from "lucide-react";
-import { useWorkbench } from "../store/workbench";
+import {whenCommitted} from "../lib/persistence";
+import {studyContext, useWorkbench } from "../store/workbench";
 import type { ModuleId } from "../lib/types";
 import { useFloatingPosition } from "../lib/popover";
 
@@ -95,22 +96,15 @@ export function SaveFindingButton({
     const t = name.trim() || defaultTitle;
     setBusy(true);
     try {
-      let resolvedPayload: unknown = payload;
-      if (payloadFn) {
-        try {
-          resolvedPayload = await payloadFn();
-        } catch {
-          // Fall back to the static payload if the builder fails.
-          resolvedPayload = payload;
-        }
-      }
-      let report: { html: string; markdown?: string } | undefined;
-      if (reportFn) {
-        try {
-          report = await reportFn();
-        } catch {
-          report = undefined;
-        }
+      const state=useWorkbench.getState();
+      const before=studyContext(state);
+      const resolvedPayload=payloadFn?await payloadFn():payload;
+      const report=reportFn?await reportFn():undefined;
+      const after=useWorkbench.getState();
+      if(after.activeModule!==state.activeModule||after.moduleIntent!==state.moduleIntent||
+         JSON.stringify(before)!==JSON.stringify(studyContext(after))) {
+        toast("Inputs changed while the result was being captured. Review the result and try again.","error");
+        return;
       }
       addFinding({
         module,
@@ -121,9 +115,12 @@ export function SaveFindingButton({
         report,
         notes: notes.trim() || undefined,
       });
+      if(!await whenCommitted()){toast("Finding has unsent edits. Review the recovery copy.","error");return}
       toast(`Saved “${t}” to findings`);
       setNotes("");
       setOpen(false);
+    } catch {
+      toast("Could not capture this result. Please retry.","error");
     } finally {
       setBusy(false);
     }

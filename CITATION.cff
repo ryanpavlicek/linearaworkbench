@@ -25,7 +25,7 @@ abstract: >-
 authors:
   - family-names: Pavlicek
     given-names: Ryan
-version: 3.0.0
+version: 3.0.1
 date-released: 2026-12-27
 url: "https://github.com/ryanpavlicek/linearaworkbench"
 repository-code: "https://github.com/ryanpavlicek/linearaworkbench"

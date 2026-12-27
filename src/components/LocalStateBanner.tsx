@@ -1,3 +1,4 @@
+import {resetWorkspace} from "../lib/backup";
 import { useState, useSyncExternalStore } from "react";
 import {
   AlertTriangle,
@@ -96,8 +97,10 @@ export function LocalStateBanner() {
     }
   }
 
-  function onDiscardLocalForNewFile() {
-    discardLocalNotesForNewFile();
+  async function onDiscardLocalForNewFile() {
+    const result=await resetWorkspace();
+    if(!result.ok){toast(result.error??"Clear failed.","error");return}
+    discardLocalNotesForNewFile(true);
     rehydrateFromStorage();
     toast("Cleared browser notes — new edits will save to the local file");
   }

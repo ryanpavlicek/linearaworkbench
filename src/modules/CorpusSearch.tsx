@@ -1,3 +1,4 @@
+import {useResultPage} from "../components/useResultPage";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { isScopeActive, scopeSummary, useScopedCorpus } from "../store/scope";
@@ -32,7 +33,7 @@ export default function CorpusSearch() {
     scribe: string;
     period: string;
   }>;
-  const [page,setPage]=useState(0);
+  const [browse,setBrowse]=useState(false);
   const [q, setQ] = useState(typeof rp.q === "string" ? rp.q : "");
   const [mode, setMode] = useState<MatchMode>(
     rp.mode === "exact" || rp.mode === "starts" || rp.mode === "ends"
@@ -144,7 +145,7 @@ export default function CorpusSearch() {
     );
   }
 
-  const currentPage=Math.max(0,Math.min(page,Math.ceil(results.length/100)-1));
+  const resultPage=useResultPage(results,25,"Search results pages");
   return (
     <div className="panel">
       <h2>Corpus Search</h2>
@@ -256,7 +257,7 @@ export default function CorpusSearch() {
           moduleLabel="Corpus Search"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ q, mode, site, type, scribe, period }}
+          payload={{ q, mode, site, type, scribe, period, page:resultPage.page }}
           disabled={!hasQuery}
         />
       </div>
@@ -340,11 +341,7 @@ export default function CorpusSearch() {
         onPick={(query) => setQ(query)}
       />
 
-      {results.length>100 && <div className="toolbar">
-        <button disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button>
-        {currentPage*100+1}–{Math.min(currentPage*100+100,results.length)} of {results.length}
-        <button disabled={(currentPage+1)*100>=results.length} onClick={()=>setPage(currentPage+1)}>Next</button>
-      </div>}
+      {!browse&&!hasQuery ? <button className="btn" onClick={()=>setBrowse(true)}>Browse {results.length} inscriptions</button> : resultPage.pager}
         <div className="table-wrap">
           <table>
             <thead>
@@ -356,7 +353,7 @@ export default function CorpusSearch() {
               </tr>
             </thead>
             <tbody>
-              {results.slice(currentPage*100,currentPage*100+100).map((ins) => (
+              {((hasQuery||browse)?resultPage.rows:[]).map((ins) => (
                 <tr key={ins.id}>
                   <td>
                     <InscriptionLink id={ins.id} />

@@ -96,6 +96,22 @@ jobs:
                   for script in ("linearb", "cypriot"):
                       path = "controls/" + script + ".json"
                       assert json.loads(read(path)) == local("public/" + path)
+                  from collections import Counter
+                  api = json.loads(read("api/v1/corpus.json"))
+                  rows = api["inscriptions"]
+                  assert len(rows) == manifest["inscriptionCount"] == len({row["id"] for row in rows})
+                  counts = Counter()
+                  for row in rows:
+                      balance = row["derived"].get("balance")
+                      if balance is None:
+                          counts["absent"] += 1
+                          continue
+                      n = balance["totalsChecked"]
+                      assert n == len(balance["checks"])
+                      expected = "unchecked" if n == 0 else ("balanced" if balance["allBalance"] else "discrepancy")
+                      assert balance["status"] == expected
+                      counts[expected] += 1
+                  print("Live API and accounting verified", version, len(rows), dict(counts))
                   print("Live edition and known-script controls verified", manifest["paritySha256"])
                   break
               except Exception as exc:

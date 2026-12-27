@@ -110,13 +110,21 @@ export function FindingsPanel({
                             ? p.q
                             : undefined;
                   if(f.study){
-                    const state=useWorkbench.getState(),stamp=studyContext(state);
+                    const state=useWorkbench.getState();
+                    const study=f.study;
+                    const stamp=studyContext({...state,scope:study.scope});
                     const snapshot=digest([f.summary,f.report,f.payload]);
-                    const mismatch=stamp.corpus!==f.study.corpus||stamp.settings!==f.study.settings||
-                      f.study.version!==WORKBENCH_VERSION||snapshot!==f.study.output||
-                      studyContext({...state,scope:f.study.scope}).selection!==f.study.selection;
-                    if(mismatch&&!window.confirm("The edition, settings, selection or saved result has changed. Reopen for exploration?"))return;
-                    state.setScope(f.study.scope);
+                    const changed=stamp.corpus!==study.corpus||stamp.settings!==study.settings||
+                      study.version!==WORKBENCH_VERSION||snapshot!==study.output||
+                      stamp.selection!==study.selection||stamp.dependencies!==study.dependencies||
+                      study.method!==f.module+"/3.0.1";
+                    if(changed&&!window.confirm("The edition, settings, selection, saved result or supporting data changed. Reopen for exploration?"))return;
+                    if(stamp.corpus===study.corpus && study.overrides && Object.values(study.overrides).every(x=>typeof x==="string") &&
+                       digest(state.hypothesis)!==digest(study.overrides) &&
+                       window.confirm("Replace the active reading overrides with the saved readings for this finding?")){
+                      useWorkbench.setState({hypothesis:{...study.overrides},overrideEvidence:{...study.evidence}});
+                    }
+                    state.setScope(study.scope);
                   }
                   setActiveModule(f.module, {
                     focus,

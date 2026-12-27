@@ -1,4 +1,5 @@
-import { useState, type CSSProperties } from "react";
+import {useWorkbench} from "../store/workbench";
+import { useCallback, useState, type CSSProperties } from "react";
 
 // Tiny reusable sort state + clickable table header, shared across the analysis
 // modules so every table sorts consistently (click a header to sort; click
@@ -9,10 +10,11 @@ export interface SortState {
   dir: SortDir;
 }
 
-export function useSort(initialKey: string, initialDir: SortDir = "desc") {
-  const [sort, setSort] = useState<SortState>({
-    key: initialKey,
-    dir: initialDir,
+export function useSort(initialKey: string, initialDir: SortDir = "desc", field="sort") {
+  const [sort, setSort] = useState<SortState>(() => {
+    const saved = useWorkbench.getState().moduleIntent?.payload?.[field] as Partial<SortState> | undefined;
+    return typeof saved?.key==="string" && (saved.dir==="asc"||saved.dir==="desc")
+      ? {key:saved.key,dir:saved.dir} : {key:initialKey,dir:initialDir};
   });
   function toggle(key: string) {
     setSort((s) =>
@@ -22,11 +24,11 @@ export function useSort(initialKey: string, initialDir: SortDir = "desc") {
     );
   }
   // Returns a sorted copy. `accessors` maps a sort key → a value getter.
-  function sortRows<T>(
+  const sortRows=useCallback(function sortRows<T>(
     rows: T[],
     accessors: Record<string, (r: T) => number | string>,
   ): T[] {
-    const acc = accessors[sort.key];
+    const acc = Object.prototype.hasOwnProperty.call(accessors,sort.key)?accessors[sort.key]:undefined;
     if (!acc) return rows;
     const mul = sort.dir === "asc" ? 1 : -1;
     return [...rows].sort((a, b) => {
@@ -36,7 +38,7 @@ export function useSort(initialKey: string, initialDir: SortDir = "desc") {
         return (va - vb) * mul;
       return String(va).localeCompare(String(vb)) * mul;
     });
-  }
+  },[sort]);
   return { sort, toggle, sortRows };
 }
 

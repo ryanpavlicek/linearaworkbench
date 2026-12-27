@@ -1,3 +1,4 @@
+import { option, flag, input } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { WordToken } from "../components/WordToken";
@@ -44,6 +45,8 @@ export default function CompareInscriptions() {
   // (comma-separated pair), or any future caller passing focus="HT1,HT5".
   // Up to 4 ids are accepted (the comparator's hard cap).
   const [ids, setIds] = useState<string[]>(() => {
+    const saved = input("ids");
+    if(Array.isArray(saved))return saved.filter((id):id is string=>typeof id==="string").slice(0,4);
     const focus = useWorkbench.getState().moduleIntent?.focus;
     if (!focus) return [];
     return focus
@@ -52,8 +55,8 @@ export default function CompareInscriptions() {
       .filter(Boolean)
       .slice(0, 4);
   });
-  const [view, setView] = useState<"interlinear" | "columns">("interlinear");
-  const [signHL, setSignHL] = useState(false);
+  const [view, setView] = useState<"interlinear" | "columns">(() => option("view", "interlinear", ["interlinear","columns"]));
+  const [signHL, setSignHL] = useState(() => flag("signHL", false));
   // Builder filter state
   const [idQ, setIdQ] = useState("");
   const [siteFilter, setSiteFilter] = useState("");
@@ -549,7 +552,7 @@ export default function CompareInscriptions() {
             moduleLabel="Compare Inscriptions"
             defaultTitle={findingTitle}
             summary={findingSummary}
-            payload={{ ids }}
+            payload={{ ids, view, signHL }}
             reportFn={() => buildCompareReport(selected, alignment, sharedColor)}
           />
         </div>

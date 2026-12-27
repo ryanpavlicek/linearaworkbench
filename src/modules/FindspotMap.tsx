@@ -1,3 +1,4 @@
+import {input,textInput,flag} from "../lib/findingContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -83,6 +84,7 @@ const LAND_PATH = AEGEAN_LAND.map(
 export default function FindspotMap() {
   const scoped = useScopedCorpus();
   const inscriptions = scoped.inscriptions;
+  const scriptId = useWorkbench((s) => s.scriptId);
   const wordIndex = scoped.wordIndex;
   const setActive = useWorkbench((s) => s.setActiveModule);
   // Deep link: other modules can open the map with an overlay preset via
@@ -90,17 +92,20 @@ export default function FindspotMap() {
   // the Commodity Catalog's "View on map".
   const initialIntent = useWorkbench.getState().moduleIntent;
   const intentMode = OVERLAY_MODES.find(
-    (m) => m.id === initialIntent?.tab,
+    (m) => m.id === (input("overlayMode")??initialIntent?.tab),
   )?.id;
-  const [focusedSite, setFocusedSite] = useState<string | null>(null);
+  const [focusedSite, setFocusedSite] = useState<string | null>(()=>textInput("focusedSite",null));
   const [overlayMode, setOverlayMode] = useState<OverlayMode>(
     intentMode ?? "word",
   );
   const [overlayValue, setOverlayValue] = useState(
-    intentMode ? (initialIntent?.focus ?? "") : "",
+    () => textInput("overlayValue",intentMode ? (initialIntent?.focus ?? "") : ""),
   );
-  const [showLinks, setShowLinks] = useState(false);
-  const [viewBox, setViewBox] = useState<ViewBox>(DEFAULT_VIEWBOX);
+  const [showLinks, setShowLinks] = useState(()=>flag("siteLinks"));
+  const [viewBox, setViewBox] = useState<ViewBox>(()=>{
+    const box=input("viewBox") as ViewBox|undefined;
+    return box&&[box.x,box.y,box.w,box.h].every(Number.isFinite)&&box.w>0&&box.h>0 ? box:DEFAULT_VIEWBOX;
+  });
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<{
     startClientX: number;
@@ -131,12 +136,12 @@ export default function FindspotMap() {
   const overlayValueNorm =
     overlayMode === "word" ? overlayValue.toUpperCase().trim() : overlayValue;
   const overlayCounts = useMemo(
-    () => overlaySiteCounts(inscriptions, overlayMode, overlayValueNorm),
-    [inscriptions, overlayMode, overlayValueNorm],
+    () => overlaySiteCounts(inscriptions, overlayMode, overlayValueNorm, scriptId),
+    [inscriptions, overlayMode, overlayValueNorm, scriptId],
   );
   const overlayChoices = useMemo(
-    () => overlayOptions(inscriptions, overlayMode),
-    [inscriptions, overlayMode],
+    () => overlayOptions(inscriptions, overlayMode, scriptId),
+    [inscriptions, overlayMode, scriptId],
   );
   const maxOverlay = overlayCounts
     ? Math.max(1, ...overlayCounts.values())
@@ -600,7 +605,7 @@ export default function FindspotMap() {
                 })
               : null;
             return {
-              snapshot,
+              snapshot, viewBox,
               overlayMode: overlayValueNorm ? overlayMode : undefined,
               overlayValue: overlayValueNorm || undefined,
               siteLinks: showLinks || undefined,

@@ -1,3 +1,4 @@
+import { textInput, amount, flag } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useScopedCorpus } from "../store/scope";
 import { useWorkbench } from "../store/workbench";
@@ -42,9 +43,9 @@ export default function SignConcordance() {
   const wordIndex = useScopedCorpus().wordIndex;
   // Pivots from other modules (e.g. a Sign Inventory row) land filtered.
   const initialIntent = useWorkbench.getState().moduleIntent;
-  const [q, setQ] = useState(initialIntent?.focus ?? "");
-  const [minCount, setMinCount] = useState(1);
-  const [abOnly, setAbOnly] = useState(false);
+  const [q, setQ] = useState(() => textInput("q", initialIntent?.focus ?? ""));
+  const [minCount, setMinCount] = useState(() => amount("minCount", 1));
+  const [abOnly, setAbOnly] = useState(() => flag("abOnly", false));
   const { sort, toggle, sortRows } = useSort("total", "desc");
 
   const signs = useMemo(() => {
@@ -211,7 +212,7 @@ export default function SignConcordance() {
           moduleLabel="Sign Concordance"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ q }}
+          payload={{ q, minCount, abOnly, sort }}
           reportFn={() => {
             const cap = 100;
             const slice = sorted.slice(0, cap);

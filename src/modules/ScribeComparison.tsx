@@ -1,3 +1,4 @@
+import { textInput, flag } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -154,9 +155,9 @@ function signSignature(
 export default function ScribeComparison() {
   const inscriptions = useScopedCorpus().inscriptions;
   const initialIntent = useWorkbench.getState().moduleIntent;
-  const [scribeA, setScribeA] = useState(initialIntent?.focus ?? "");
-  const [scribeB, setScribeB] = useState("");
-  const [bySignificance, setBySignificance] = useState(false);
+  const [scribeA, setScribeA] = useState(() => textInput("scribeA", initialIntent?.focus ?? ""));
+  const [scribeB, setScribeB] = useState(() => textInput("scribeB", ""));
+  const [bySignificance, setBySignificance] = useState(() => flag("bySignificance", false));
 
   const profiles = useMemo(
     () => buildScribeProfiles(inscriptions),
@@ -467,7 +468,7 @@ export default function ScribeComparison() {
             moduleLabel="Scribe Comparison"
             defaultTitle={findingTitle}
             summary={findingSummary}
-            payload={{ scribeA, scribeB }}
+            payload={{ scribeA, scribeB, bySignificance }}
             reportFn={() => {
               const cols: SnippetColumn<(typeof distinctive)[number]>[] = [
                 {

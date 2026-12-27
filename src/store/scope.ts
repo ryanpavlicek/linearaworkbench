@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useWorkbench, buildIndex, type CorpusIndex } from "./workbench";
-import type { CorpusScope, Inscription } from "../lib/types";
+import { matches } from "../lib/scopeSelection";
+import type { CorpusScope } from "../lib/types";
 import type { MultiWordEntry } from "../lib/helpers";
 
 // ── Global corpus scope ────────────────────────────────────────────────────
@@ -22,27 +23,13 @@ export function isScopeActive(scope: CorpusScope): boolean {
 
 /** Stable string key for memoization. */
 function scopeKey(scope: CorpusScope): string {
-  return [
+  return JSON.stringify([
     scope.site,
     scope.period,
     scope.scribe,
     scope.support,
     scope.collectionId,
-  ].join("§");
-}
-
-/** Does an inscription pass the active scope? */
-function matches(
-  ins: Inscription,
-  scope: CorpusScope,
-  collectionIds: Set<string> | null,
-): boolean {
-  if (scope.site !== null && ins.site !== scope.site) return false;
-  if (scope.period !== null && ins.context !== scope.period) return false;
-  if (scope.scribe !== null && ins.scribe !== scope.scribe) return false;
-  if (scope.support !== null && ins.support !== scope.support) return false;
-  if (collectionIds !== null && !collectionIds.has(ins.id)) return false;
-  return true;
+  ]);
 }
 
 let cachedScoped: {

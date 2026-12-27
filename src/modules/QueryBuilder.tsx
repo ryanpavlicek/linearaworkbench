@@ -1,3 +1,4 @@
+import {useResultPage} from "../components/useResultPage";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { InscriptionLink } from "../components/InscriptionLink";
@@ -31,6 +32,12 @@ import {
 
 // ---- UI ---------------------------------------------------------------
 
+function validRows(rows:unknown):rows is FilterRow[]{
+  return Array.isArray(rows) && rows.every(f=>f && typeof f.rid==="string" &&
+    Object.prototype.hasOwnProperty.call(FIELDS,f.field) &&
+    (f.connector===undefined || f.connector==="and" || f.connector==="or"));
+}
+
 export default function QueryBuilder() {
   const inscriptions = useWorkbench((s) => s.corpus.inscriptions);
   const wordIndex = useWorkbench((s) => s.corpus.wordIndex);
@@ -43,23 +50,27 @@ export default function QueryBuilder() {
   const setScope = useWorkbench((s) => s.setScope);
   const toast = useWorkbench((s) => s.toast_show);
 
-  const [filters, setFilters] = useState<FilterRow[]>([
+  const restored=useWorkbench.getState().moduleIntent?.payload;
+  const [filters, setFilters] = useState<FilterRow[]>(validRows(restored?.filters) ? restored.filters : [
     { rid: "1", field: "site-is", value: "" },
   ]);
   const [output, setOutput] = useState<"inscriptions" | "words">(
-    "inscriptions",
+    restored?.output==="words"?"words":"inscriptions",
   );
   const [savedQueries, setSavedQueries] = useState<SavedQuery[]>(
-    () => loadJson<SavedQuery[]>(KEYS.savedQueries, []),
+    () => {
+      const current=loadJson<SavedQuery[]>(KEYS.savedQueries, []);
+      return Array.isArray(current)?current.filter(q=>q && validRows(q.filters)):[];
+    },
   );
   const [name, setName] = useState("");
   const [showResults, setShowResults] = useState(true);
   // Diff mode: when set, results split into Only-in-A / Both / Only-in-B
   // against the chosen saved query.
-  const [diffWithId, setDiffWithId] = useState<string | null>(null);
+  const [diffWithId, setDiffWithId] = useState<string | null>(typeof restored?.diffWith==="string"?restored.diffWith:null);
   // Which diff slice the table is currently showing.
   type DiffTab = "onlyA" | "both" | "onlyB";
-  const [diffTab, setDiffTab] = useState<DiffTab>("onlyA");
+  const [diffTab, setDiffTab] = useState<DiffTab>(restored?.diffTab==="both"||restored?.diffTab==="onlyB"?restored.diffTab:"onlyA");
   // Inline "Save as collection" prompt visibility + name.
   const [collectionPromptOpen, setCollectionPromptOpen] = useState(false);
   const [collectionName, setCollectionName] = useState("");
@@ -130,10 +141,12 @@ export default function QueryBuilder() {
   );
 
   // Diff target (a saved query selected for set-difference comparison).
-  const diffWith = useMemo(
-    () => savedQueries.find((q) => q.id === diffWithId) ?? null,
-    [savedQueries, diffWithId],
-  );
+  const comparison=restored?.comparison as SavedQuery|undefined;
+  const diffWith = useMemo(()=>{
+    if(comparison && comparison.id===diffWithId && typeof comparison.name==="string" &&
+       validRows(comparison.filters) && (comparison.output==="words" || comparison.output==="inscriptions"))return comparison;
+    return savedQueries.find((q)=>q.id===diffWithId)??null;
+  },[comparison,savedQueries,diffWithId]);
   // Only meaningful when the diff target's output type matches the current one
   // (you can't set-diff inscriptions against words).
   const diffMismatch = !!diffWith && diffWith.output !== output;
@@ -195,24 +208,26 @@ export default function QueryBuilder() {
     sort: insSort,
     toggle: insToggle,
     sortRows: insSortRows,
-  } = useSort("id", "asc");
+  } = useSort("id", "asc","insSort");
   const {
     sort: wordSort,
     toggle: wordToggle,
     sortRows: wordSortRows,
-  } = useSort("count", "desc");
-  const sortedInscriptions = insSortRows(activeInscriptions, {
+  } = useSort("count", "desc","wordSort");
+  const sortedInscriptions = useMemo(()=>insSortRows(activeInscriptions, {
     id: (i) => i.id,
     site: (i) => i.site || "",
     period: (i) => i.context || "",
     scribe: (i) => i.scribe || "",
     words: (i) => i.words.filter((w) => w.includes("-")).length,
-  });
-  const sortedWords = wordSortRows(activeWords, {
+  }),[insSortRows,activeInscriptions]);
+  const sortedWords = useMemo(()=>wordSortRows(activeWords, {
     word: ([w]) => w,
     count: ([, c]) => c,
     total: ([w]) => wordIndex.get(w)?.count ?? 0,
-  });
+  }),[wordSortRows,activeWords,wordIndex]);
+  const inscriptionsPage = useResultPage(sortedInscriptions,25,"Query inscription pages","insPage");
+  const wordsPage = useResultPage(sortedWords,25,"Query word pages","wordPage");
 
   function exportCsv() {
     if (output === "inscriptions") {
@@ -860,15 +875,15 @@ export default function QueryBuilder() {
           defaultTitle={findingTitle}
           summary={findingSummary}
           payload={{
-            filters,
+            insSort, wordSort, filters, insPage:inscriptionsPage.page, wordPage:wordsPage.page,
             output,
-            diffWith: diffWith?.id ?? null,
+            diffWith: diffWith?.id ?? null, comparison:diffWith,
             diffTab: diffSlices ? diffTab : null,
           }}
           disabled={activeCount === 0}
           reportFn={() => {
             if (output === "inscriptions") {
-              const slice = activeInscriptions.slice(0, 100);
+              const slice = sortedInscriptions.slice(0, 100);
               const cols: SnippetColumn<(typeof slice)[number]>[] = [
                 { label: "ID", render: (i) => `<code>${esc(i.id)}</code>` },
                 { label: "Site", render: (i) => esc(i.site) },
@@ -887,7 +902,7 @@ export default function QueryBuilder() {
                 markdown: `_${meta}_\n\n` + snippetTableMd(slice, cols),
               };
             }
-            const slice = activeWords.slice(0, 100);
+            const slice = sortedWords.slice(0, 100);
             const cols: SnippetColumn<[string, number]>[] = [
               {
                 label: "Word",
@@ -957,6 +972,7 @@ export default function QueryBuilder() {
         </div>
       )}
 
+      {showResults && (output === "inscriptions" ? inscriptionsPage.pager : wordsPage.pager)}
       {showResults && output === "inscriptions" && (
         <div className="table-wrap">
           <table>
@@ -972,7 +988,7 @@ export default function QueryBuilder() {
               </tr>
             </thead>
             <tbody>
-              {sortedInscriptions.slice(0, 200).map((ins) => (
+              {inscriptionsPage.rows.map((ins) => (
                 <tr key={ins.id}>
                   <td>
                     <InscriptionLink id={ins.id} />
@@ -1043,9 +1059,9 @@ export default function QueryBuilder() {
               </tr>
             </thead>
             <tbody>
-              {sortedWords.slice(0, 200).map(([w, c], i) => (
+              {wordsPage.rows.map(([w, c], i) => (
                 <tr key={w}>
-                  <td className="dim">{i + 1}</td>
+                  <td className="dim">{wordsPage.start + i + 1}</td>
                   <td>
                     {w.split("-").map((p, j) => (
                       <Glyph key={j} sign={p} size={18} />
@@ -1089,11 +1105,7 @@ export default function QueryBuilder() {
         </div>
       )}
 
-      {activeCount > 200 && (
-        <div className="dim" style={{ padding: 8, fontSize: 11 }}>
-          Showing first 200. Narrow the filters to see more.
-        </div>
-      )}
+
       {!showResults && (
         <button className="btn btn-outline" onClick={() => setShowResults(true)}>
           Show results

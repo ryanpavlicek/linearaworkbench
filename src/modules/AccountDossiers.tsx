@@ -1,3 +1,4 @@
+import { textInput } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -45,10 +46,8 @@ export default function AccountDossiers() {
   const showWord = useWorkbench((s) => s.showWord);
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
   const initialIntent = useWorkbench.getState().moduleIntent;
-  const [q, setQ] = useState("");
-  const [selected, setSelected] = useState<string | null>(
-    initialIntent?.focus?.toUpperCase().trim() || null,
-  );
+  const [q, setQ] = useState(() => textInput("q", ""));
+  const [selected, setSelected] = useState<string | null>(() => textInput("selected", initialIntent?.focus?.toUpperCase().trim() || null));
 
   const dossiers = useMemo(() => {
     const m = new Map<string, Dossier>();
@@ -191,7 +190,7 @@ export default function AccountDossiers() {
           moduleLabel="Account Dossiers"
           defaultTitle={sel ? `Dossier — ${sel.word}` : "Account dossiers"}
           summary={findingSummary}
-          payload={selected ? { word: selected } : undefined}
+          payload={{ q, selected, word: selected }}
         />
       </div>
 

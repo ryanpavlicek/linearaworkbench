@@ -1,3 +1,4 @@
+import { textInput, amount, option } from "../lib/findingContext";
 import { missing } from "../research/units";
 import { useMemo, useState } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
@@ -61,11 +62,11 @@ function minPairCount(members: { word: string }[]): number {
 export default function RootCognates() {
   const words = useScopedMultiWords();
   const hyp = useWorkbench((s) => s.hypothesis);
-  const [q, setQ] = useState("");
-  const [minSize, setMinSize] = useState(2);
-  const [minTotal, setMinTotal] = useState(1);
-  const [minRootLen, setMinRootLen] = useState(2);
-  const [sortKey, setSortKey] = useState<SortKey>("size");
+  const [q, setQ] = useState(() => textInput("q", ""));
+  const [minSize, setMinSize] = useState(() => amount("minSize", 2));
+  const [minTotal, setMinTotal] = useState(() => amount("minTotal", 1));
+  const [minRootLen, setMinRootLen] = useState(() => amount("minRootLen", 2));
+  const [sortKey, setSortKey] = useState<SortKey>(() => option("sortKey", "size", ["size","total","root"]));
 
   // All root families with at least 2 members (the minimum for a "family").
   const families = useMemo(() => {

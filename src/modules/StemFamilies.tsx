@@ -1,3 +1,4 @@
+import { amount, textInput } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import { useScopedMultiWords } from "../store/scope";
@@ -33,13 +34,11 @@ export default function StemFamilies() {
     [words],
   );
 
-  const [minSuffixProd, setMinSuffixProd] = useState(5);
-  const [minClusterSize, setMinClusterSize] = useState(2);
-  const [maxSuffixLen, setMaxSuffixLen] = useState(2);
+  const [minSuffixProd, setMinSuffixProd] = useState(() => amount("minSuffixProd", 5));
+  const [minClusterSize, setMinClusterSize] = useState(() => amount("minClusterSize", 2));
+  const [maxSuffixLen, setMaxSuffixLen] = useState(() => amount("maxSuffixLen", 2, 1, 10));
   // Pivots (e.g. from a Morphology affix row) land pre-filtered.
-  const [q, setQ] = useState(
-    () => useWorkbench.getState().moduleIntent?.focus ?? "",
-  );
+  const [q, setQ] = useState(() => textInput("q", useWorkbench.getState().moduleIntent?.focus ?? ""));
   const [expandedStem, setExpandedStem] = useState<string | null>(null);
   const { sort, toggle, sortRows } = useSort("members", "desc");
 
@@ -271,7 +270,7 @@ export default function StemFamilies() {
           moduleLabel="Stem Families"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ minSuffixProd, minClusterSize, maxSuffixLen, q }}
+          payload={{ minSuffixProd, minClusterSize, maxSuffixLen, q, sort }}
           reportFn={() => {
             const cap = 60;
             const slice = sorted.slice(0, cap).map((c, i) => ({ ...c, rank: i + 1 }));

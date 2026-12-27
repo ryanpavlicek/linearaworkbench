@@ -1,3 +1,4 @@
+import { option } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useScopedCorpus } from "../store/scope";
 import { useWorkbench } from "../store/workbench";
@@ -127,7 +128,7 @@ export default function ArithmeticCheck() {
   );
   const setScope = useWorkbench((s) => s.setScope);
   const toast = useWorkbench((s) => s.toast_show);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(() => option("filter", "all", ["all","balanced","discrepant","reconciled"]));
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const results = useMemo<TabletResult[]>(() => {

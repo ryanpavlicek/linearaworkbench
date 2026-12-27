@@ -1,3 +1,4 @@
+import {observePersistence,storageStatus,whenCommitted} from "../lib/persistence";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Info } from "lucide-react";
 import { Toaster, toast as sonnerToast } from "sonner";
@@ -11,6 +12,7 @@ import {
 import { AboutCorpus } from "./AboutCorpus";
 
 export function FooterBar() {
+  const storage=useSyncExternalStore(observePersistence,storageStatus);
   const toast = useWorkbench((s) => s.toast);
   const clear = useWorkbench((s) => s.toast_clear);
   const theme = useWorkbench((s) => s.settings.theme ?? "dark");
@@ -26,7 +28,7 @@ export function FooterBar() {
     if (toast.tone === "error") {
       sonnerToast.error(toast.message, { duration: 3200 });
     } else {
-      sonnerToast(toast.message, { duration: 2400 });
+      void whenCommitted().then(ok=>{if(ok&&useWorkbench.getState().toast===toast)sonnerToast(toast.message, { duration: 2400 })});
     }
     const t = setTimeout(clear, 2500);
     return () => clearTimeout(t);
@@ -34,7 +36,9 @@ export function FooterBar() {
 
   let statusText = "Ready";
   let statusColor: string | undefined;
-  if (localState.enabled) {
+  if(storage==="unsent"){statusText="Unsent research edits";statusColor="var(--rd)"}
+  else if(storage==="saving")statusText="Saving research…";
+  else if (localState.enabled) {
     if (localState.initStatus === "failed") {
       statusText = "Local file: sync paused (load failed)";
       statusColor = "var(--rd)";
@@ -144,7 +148,7 @@ export function FooterBar() {
         offset={{ bottom: 38, right: 16 }}
         closeButton
       />
-      {toast && (
+      {toast && (toast.tone==="error"||storage==="ready") && (
         <div
           className="sr-only"
           role={toast.tone === "error" ? "alert" : "status"}

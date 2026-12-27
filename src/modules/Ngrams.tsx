@@ -1,3 +1,4 @@
+import { option, amount, textInput } from "../lib/findingContext";
 import { Fragment, useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -20,11 +21,9 @@ const DISPLAY_CAP = 200;
 export default function Ngrams() {
   const inscriptions = useScopedCorpus().inscriptions;
   const initialIntent = useWorkbench.getState().moduleIntent;
-  const [mode, setMode] = useState<"bi" | "tri">(
-    initialIntent?.tab === "tri" ? "tri" : "bi",
-  );
-  const [minCount, setMinCount] = useState(2);
-  const [q, setQ] = useState("");
+  const [mode, setMode] = useState<"bi" | "tri">(() => option("mode", initialIntent?.tab === "tri" ? "tri" : "bi", ["bi","tri"]));
+  const [minCount, setMinCount] = useState(() => amount("minCount", 2));
+  const [q, setQ] = useState(() => textInput("q", ""));
   const [expanded, setExpanded] = useState<string | null>(null);
   const { sort, toggle, sortRows } = useSort("count", "desc");
 
@@ -193,7 +192,7 @@ export default function Ngrams() {
           moduleLabel="N-grams"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ mode, minCount, q }}
+          payload={{ mode, minCount, q, sort }}
           reportFn={() => {
             const cap = 100;
             const slice = display.slice(0, cap).map(([k, c], i) => ({

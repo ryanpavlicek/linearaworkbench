@@ -1,3 +1,4 @@
+import {input,textInput} from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -80,15 +81,19 @@ export default function TabletStructure() {
   const [collPromptFor, setCollPromptFor] = useState<string | null>(null);
   const [collName, setCollName] = useState("");
   // Which categories are expanded to their full list.
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(()=>({[textInput("category","")]:true}));
   // Single filter builder. The text narrows results; `appliesTo` picks which
   // categories the filter actually applies to (default: all). Categories not
   // in `appliesTo` show their full unfiltered list — useful when the
   // researcher wants e.g. "all libation tablets, plus accounting tablets
   // containing KU-RO."
-  const [globalFilter, setGlobalFilter] = useState("");
+  const [globalFilter, setGlobalFilter] = useState(()=>textInput("globalFilter",""));
   const [appliesTo, setAppliesTo] = useState<Set<Key>>(
-    () => new Set(CATEGORIES.map((c) => c.key) as Key[]),
+    () => {
+      const requested=input("appliesTo");
+      const all=CATEGORIES.map((c)=>c.key) as Key[];
+      return new Set(Array.isArray(requested)?all.filter(key=>requested.includes(key)):all);
+    },
   );
   function matchesQuery(ins: Inscription, q: string): boolean {
     if (!q) return true;

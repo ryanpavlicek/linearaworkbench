@@ -85,6 +85,7 @@ export function heuristicCategory(
 }
 
 interface BalanceSummary {
+  status: "unchecked" | "balanced" | "discrepancy";
   hasTotal: boolean;
   totalsChecked: number;
   allBalance: boolean;
@@ -113,8 +114,9 @@ function balanceSummary(
   const lines = parseAccountLines(ins.lines, markers);
   const checks = checkBalances(lines, markers);
   if (checks.length === 0)
-    return { hasTotal: false, totalsChecked: 0, allBalance: true, checks: [] };
+    return { status:"unchecked", hasTotal: false, totalsChecked: 0, allBalance: true, checks: [] };
   return {
+    status: checks.every(c=>c.balances) ? "balanced" : "discrepancy",
     hasTotal: true,
     totalsChecked: checks.length,
     allBalance: checks.every((c) => c.balances),
@@ -413,6 +415,7 @@ export function buildCorpusExport(
     );
   }
   notes.push(
+    "Inspect derived.balance.status before interpreting allBalance. Ignore the legacy flag when totalsChecked is zero.",
     "The schema version (`_meta.schemaVersion`) is bumped on any breaking change.",
   );
   if (opts.includeUserState) {
@@ -421,7 +424,7 @@ export function buildCorpusExport(
     );
   }
   const result: CorpusExport = {
-    ...(!prov.bundled ? {phoneticMap:{...getActivePhoneticMap()}} : {}),
+    ...(!prov.bundled ? {phoneticMap:{...getActivePhoneticMap(),...(opts.includeUserState ? opts.hypothesis : {})}} : {}),
     _meta: {
       exportedAt: new Date().toISOString(),
       tool: TOOL_NAME,
@@ -450,7 +453,7 @@ export function buildCorpusExport(
       if (!w.includes("-")) continue;
       rows.push({
         word: w,
-        phonetic: wordToPhonetic(w, opts.hypothesis),
+        phonetic: wordToPhonetic(w, opts.includeUserState ? opts.hypothesis : undefined),
         count: d.count,
         sites: [...d.sites],
       });

@@ -1,3 +1,4 @@
+import { option, textInput } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -42,10 +43,10 @@ export default function SemanticClassifier() {
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
   const toast = useWorkbench((s) => s.toast_show);
 
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(() => textInput("activeId", null));
   const [newName, setNewName] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [rank, setRank] = useState<"count" | "excl">("count");
+  const [rank, setRank] = useState<"count" | "excl">(() => option("rank", "count", ["count","excl"]));
 
   // Co-occurrence is counted per physical LINE, not per inscription — on an
   // accounting tablet the words on an ideogram's own line are its entry;
@@ -384,7 +385,7 @@ export default function SemanticClassifier() {
               .join(", ") || "none") +
             "."
           }
-          payload={{ rank }}
+          payload={{ rank, activeId }}
           reportFn={() => {
             const slice = groups.slice(0, 20).map(([ideo, g]) => ({
               ideo,

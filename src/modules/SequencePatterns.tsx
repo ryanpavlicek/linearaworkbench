@@ -1,3 +1,4 @@
+import { amount, option } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useScopedCorpus } from "../store/scope";
 import { csvEscape, downloadFile } from "../lib/helpers";
@@ -51,10 +52,10 @@ const DISPLAY_CAP = 150;
 
 export default function SequencePatterns() {
   const inscriptions = useScopedCorpus().inscriptions;
-  const [minCount, setMinCount] = useState(3);
-  const [lenFilter, setLenFilter] = useState<LenFilter>("any");
-  const [contains, setContains] = useState<Contains>("any");
-  const [sortKey, setSortKey] = useState<SortKey>("count");
+  const [minCount, setMinCount] = useState(() => amount("minCount", 3));
+  const [lenFilter, setLenFilter] = useState<LenFilter>(() => option("lenFilter", "any", ["any","2","3","4","5","6"]));
+  const [contains, setContains] = useState<Contains>(() => option("contains", "any", ["any","N","T","D","I","S"]));
+  const [sortKey, setSortKey] = useState<SortKey>(() => option("sortKey", "count", ["count","length","pattern"]));
 
   // All structural patterns (length 2–6) attested at least twice.
   const patterns = useMemo(() => {

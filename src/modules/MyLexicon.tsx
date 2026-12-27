@@ -1,3 +1,4 @@
+import { textInput, option } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { csvEscape, downloadFile } from "../lib/helpers";
@@ -39,11 +40,9 @@ export default function MyLexicon() {
   const inscriptions = useWorkbench((s) => s.corpus.inscriptions);
   const upsertAnnotation = useWorkbench((s) => s.upsertAnnotation);
   const hyp = useWorkbench((s) => s.hypothesis);
-  const [q, setQ] = useState("");
-  const [kind, setKind] = useState<"all" | "word" | "inscription" | "sign">(
-    "all",
-  );
-  const [minConf, setMinConf] = useState<Confidence | "any">("any");
+  const [q, setQ] = useState(() => textInput("q", ""));
+  const [kind, setKind] = useState<"all" | "word" | "inscription" | "sign">(() => option("kind", "all", ["all","word","inscription","sign"]));
+  const [minConf, setMinConf] = useState<Confidence | "any">(() => option("minConf", "any", ["any","low","medium","high"]));
   const [editing, setEditing] = useState<string | null>(null); // target key
   const [draftMeaning, setDraftMeaning] = useState("");
   const [draftConf, setDraftConf] = useState<Confidence>("medium");
@@ -297,7 +296,7 @@ export default function MyLexicon() {
           moduleLabel="My Lexicon"
           defaultTitle="My lexicon"
           summary={findingSummary}
-          payload={{ q, kind, minConf }}
+          payload={{ q, kind, minConf, sort }}
           reportFn={() => {
             const cap = 200;
             const slice = sorted.slice(0, cap).map((r) => ({

@@ -1,3 +1,4 @@
+import { option, amount, textInput } from "../lib/findingContext";
 import { Fragment, useMemo, useState } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import { useScopedMultiWords } from "../store/scope";
@@ -23,13 +24,11 @@ export default function Morphology() {
   const words = useScopedMultiWords();
   const setActiveModule = useWorkbench((s) => s.setActiveModule);
   const initialIntent = useWorkbench.getState().moduleIntent;
-  const [mode, setMode] = useState<Mode>(
-    initialIntent?.tab === "pre" ? "pre" : "suf",
-  );
-  const [afxLen, setAfxLen] = useState(1);
-  const [minDistinct, setMinDistinct] = useState(2);
-  const [minTotal, setMinTotal] = useState(1);
-  const [q, setQ] = useState("");
+  const [mode, setMode] = useState<Mode>(() => option("mode", initialIntent?.tab === "pre" ? "pre" : "suf", ["pre","suf"]));
+  const [afxLen, setAfxLen] = useState(() => amount("afxLen", 1, 1, 5));
+  const [minDistinct, setMinDistinct] = useState(() => amount("minDistinct", 2));
+  const [minTotal, setMinTotal] = useState(() => amount("minTotal", 1));
+  const [q, setQ] = useState(() => textInput("q", ""));
   const [expanded, setExpanded] = useState<string | null>(null);
   const { sort, toggle, sortRows } = useSort("total", "desc");
 
@@ -257,7 +256,7 @@ export default function Morphology() {
           moduleLabel="Morphology"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ mode, afxLen, minDistinct, minTotal, q }}
+          payload={{ mode, afxLen, minDistinct, minTotal, q, sort }}
           reportFn={() => {
             const cap = 80;
             const slice = display.slice(0, cap).map(([s, d], i) => ({

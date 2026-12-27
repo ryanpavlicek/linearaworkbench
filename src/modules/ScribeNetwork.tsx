@@ -1,3 +1,4 @@
+import { amount, textInput } from "../lib/findingContext";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { useScopedCorpus } from "../store/scope";
@@ -50,9 +51,9 @@ const FALLBACK_COLOR = "var(--text-muted)";
 export default function ScribeNetwork() {
   const inscriptions = useScopedCorpus().inscriptions;
   const setActive = useWorkbench((s) => s.setActiveModule);
-  const [minCount, setMinCount] = useState(5);
-  const [minJaccard, setMinJaccard] = useState(0.35);
-  const [focusScribe, setFocusScribe] = useState<string | null>(null);
+  const [minCount, setMinCount] = useState(() => amount("minCount", 5));
+  const [minJaccard, setMinJaccard] = useState(() => amount("minJaccard", 0.35, 0, 1, false));
+  const [focusScribe, setFocusScribe] = useState<string | null>(() => textInput("focusScribe", null));
 
   const svgRef = useRef<SVGSVGElement>(null);
   const nodesRef = useRef<Node[]>([]);
@@ -407,7 +408,7 @@ export default function ScribeNetwork() {
           moduleLabel="Scribal Network"
           defaultTitle="Scribal network"
           summary={findingSummary}
-          payload={{ minCount, minJaccard }}
+          payload={{ minCount, minJaccard, focusScribe }}
         />
       </div>
 

@@ -42,6 +42,20 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check out the matching PyAegean sources
+        uses: actions/checkout@v6
+        with:
+          repository: ryanpavlicek/pyaegean
+          ref: 341e2b80936955672baab05f288c27b17a5856cd
+          path: .checks/pyaegean
+          persist-credentials: false
+          sparse-checkout: src/aegean
+
+      - name: Verify all API records and the Python round trip
+        env:
+          PYTHONPATH: .checks/pyaegean/src
+        run: python3 -B scripts/verify-pyaegean.py
+
       - name: Upload dist artifact
         uses: actions/upload-artifact@v7
         with:

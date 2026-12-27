@@ -1,3 +1,4 @@
+import {whenCommitted} from "../lib/persistence";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorkbench } from "../store/workbench";
 import { buildBackup, isBackupFile, type BackupFile } from "../lib/backup";
@@ -12,7 +13,7 @@ import {
   readFileFromFolder,
   loadSyncSettings,
   saveSyncSettings,
-  FOLDER_BACKUP_FILENAME,
+  folderBackupFilename,
   type AutoMode,
 } from "../lib/folderSync";
 
@@ -49,6 +50,7 @@ export function FolderSyncCard({
   onLoadBackup: (f: BackupFile) => void;
 }) {
   const toast = useWorkbench((s) => s.toast_show);
+  const filename = folderBackupFilename();
   const supported = isFolderSyncSupported();
 
   const [handle, setHandle] = useState<FileSystemDirectoryHandle | null>(null);
@@ -133,21 +135,24 @@ export function FolderSyncCard({
   // Shared write. `force` ignores the change-detection (used by manual backup).
   const writeBackup = useCallback(
     async (h: FileSystemDirectoryHandle, force: boolean): Promise<boolean> => {
+      if(!await whenCommitted()) throw new Error("There are unsaved edits.");
+      if (filename !== folderBackupFilename()) throw new Error("The active corpus changed.");
       const file = buildBackup();
       const dataStr = JSON.stringify(file.data);
       if (!force && dataStr === lastDataRef.current) return false; // unchanged
       await writeFileToFolder(
         h,
-        FOLDER_BACKUP_FILENAME,
+        filename,
         JSON.stringify(file, null, 2),
       );
+      if (filename !== folderBackupFilename()) return false;
       lastDataRef.current = dataStr;
       const now = new Date().toISOString();
       setLastSynced(now);
       persist({ lastSynced: now });
       return true;
     },
-    [persist],
+    [persist, filename],
   );
 
   async function backupNow() {
@@ -162,8 +167,8 @@ export function FolderSyncCard({
           return;
         }
       }
-      await writeBackup(handle, true);
-      toast(`Backed up to ${handle.name}/${FOLDER_BACKUP_FILENAME}`);
+      if(!await writeBackup(handle, true))return;
+      toast(`Backed up to ${handle.name}/${filename}`);
     } catch {
       toast("Couldn't write the backup file.", "error");
     } finally {
@@ -183,9 +188,9 @@ export function FolderSyncCard({
           return;
         }
       }
-      const text = await readFileFromFolder(handle, FOLDER_BACKUP_FILENAME);
+      const text = await readFileFromFolder(handle, filename);
       if (text === null) {
-        toast(`No ${FOLDER_BACKUP_FILENAME} in that folder yet.`, "error");
+        toast(`No ${filename} in that folder yet.`, "error");
         return;
       }
       const parsed = JSON.parse(text);
@@ -315,7 +320,7 @@ export function FolderSyncCard({
                   className="btn btn-outline btn-sm"
                   onClick={restoreFromFolder}
                   disabled={busy}
-                  title={`Read ${FOLDER_BACKUP_FILENAME} from the folder and restore it`}
+                  title={`Read ${filename} from the folder and restore it`}
                 >
                   ⬆ Restore from folder
                 </button>

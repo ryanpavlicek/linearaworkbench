@@ -1,3 +1,4 @@
+import { textInput, option } from "../lib/findingContext";
 import { useMemo, useState } from "react";
 import {
   csvEscape,
@@ -102,11 +103,9 @@ export default function SignTransitions() {
   // Pivots from other modules (e.g. a Sign Inventory row) open straight to
   // a sign's in/out profile.
   const initialIntent = useWorkbench.getState().moduleIntent;
-  const [selected, setSelected] = useState<string | null>(
-    initialIntent?.focus ? normalizeSignLabel(initialIntent.focus) : null,
-  );
+  const [selected, setSelected] = useState<string | null>(() => textInput("selected", initialIntent?.focus ? normalizeSignLabel(initialIntent.focus) : null));
   const [hoverCell, setHoverCell] = useState<string | null>(null);
-  const [heatMode, setHeatMode] = useState<HeatMode>("count");
+  const [heatMode, setHeatMode] = useState<HeatMode>(() => option("heatMode", "count", ["count","prob","pmi"]));
   const probMode = heatMode === "prob";
 
   const data = useMemo(() => buildTransitions(words), [words]);
@@ -444,6 +443,7 @@ export default function SignTransitions() {
           Export CSV
         </button>
         <SaveFindingButton
+          payload={{ selected, heatMode }}
           module="signtrans"
           moduleLabel="Sign Transitions"
           defaultTitle="Sign transitions"
