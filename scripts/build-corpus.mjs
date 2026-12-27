@@ -183,6 +183,11 @@ function applyAB21AB22Corrections(ins) {
   return ins;
 }
 
+// Retain the transcription verbatim and apply reviewed catalogue corrections
+// only by exact record ID. ZA17 has no exact SigLA tablet match.
+const evidence = JSON.parse(readFileSync(resolve(root, "src/research/concordance.json"), "utf8"));
+if (evidence.edition !== UPSTREAM_SHA) throw Error("Review the concordance for the new edition");
+const tabletCorrections = new Set(evidence.correctedTablets);
 const inscriptions = [];
 for (const [id, data] of map) {
   const translit = (data.transliteratedWords || data.words || [])
@@ -230,7 +235,7 @@ for (const [id, data] of map) {
     applyAB21AB22Corrections({
       id,
       site: data.site || "",
-      support: data.support || "",
+      support: tabletCorrections.has(id) ? "Tablet" : data.support || "",
       scribe: data.scribe || "",
       findspot: data.findspot || "",
       context: data.context || "",
