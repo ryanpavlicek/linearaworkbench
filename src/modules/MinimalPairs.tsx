@@ -1,5 +1,5 @@
-import { option, amount, textInput } from "../lib/findingContext";
-import { Fragment, useMemo, useState, useEffect } from "react";
+import { input, option, amount, textInput } from "../lib/findingContext";
+import { Fragment, useMemo, useState, useEffect, useRef } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import { useScopedMultiWords } from "../store/scope";
 import {useJob} from "../research/useJob";
@@ -156,7 +156,12 @@ export default function MinimalPairs() {
     min: number;
     max: number;
     reps: number;
-  } | null>(null);
+  } | null>(()=>{
+    const previous=input("baseline") as {mean:number;min:number;max:number;reps:number}|undefined;
+    return input("seed")===1 && previous?.reps===20 &&
+      [previous.min,previous.mean,previous.max].every(Number.isFinite) &&
+      previous.min<=previous.mean && previous.mean<=previous.max ? previous:null;
+  });
   const { sort, toggle, sortRows } = useSort("pairs", "desc");
 
   // Restrict the words considered to a chosen length (minimal pairs are always
@@ -217,7 +222,14 @@ export default function MinimalPairs() {
   // more pairs than the randomized ones, the alternations are structure,
   // not an artifact of a small sign inventory.
   const {submit,busy,cancel}=useJob();
-  useEffect(()=>{cancel();setBaseline(null)},[lenWords,cancel]);
+  const measuredWords=useRef(lenWords);
+  useEffect(()=>{
+    if(measuredWords.current!==lenWords){
+      measuredWords.current=lenWords;
+      cancel();
+      setBaseline(null);
+    }
+  },[lenWords,cancel]);
   function computeBaseline() {
     submit({kind:"minimal",words:lenWords.map(x=>x.word)},setBaseline);
   }
@@ -241,6 +253,7 @@ export default function MinimalPairs() {
     (q ? ` — “${q}”` : "");
   const findingSummary =
     `${pairs.length} minimal pairs · ${alternations.length} distinct alternations` +
+    (baseline ? `. Seed 1, ${baseline.reps} simulations, range ${baseline.min}–${baseline.max}, mean ${baseline.mean.toFixed(1)}` : "") +
     (posFilter !== "any" ? ` (${posFilter} position)` : "") +
     (lenLabel ? ` · ${lenLabel}` : "") +
     (minPairs > 1 ? ` · ≥${minPairs} pairs` : "") +
@@ -448,7 +461,7 @@ export default function MinimalPairs() {
           moduleLabel="Minimal Pairs"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ posFilter, lenFilter, minPairs, q, typeFilter, sort }}
+          payload={{ posFilter, lenFilter, minPairs, q, typeFilter, seed:1, baseline, sort }}
           reportFn={() => {
             const cap = 100;
             const slice = sorted.slice(0, cap);

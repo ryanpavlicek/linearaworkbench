@@ -419,7 +419,7 @@ export const SECTIONS: Section[] = [
         <P>
           Annotations are your decipherment notebook. Attach a proposed
           reading, a confidence rating, and any free-text reasoning to any
-          word or inscription. They persist in your browser's localStorage
+          word or inscription. They persist in the current workspace
           and surface inline throughout the workbench as colored dot chips.
         </P>
         <H3>Create one</H3>
@@ -480,7 +480,7 @@ export const SECTIONS: Section[] = [
         <P>
           Collections are named bookmark sets — for example "candidate
           religious vocabulary", "HT scribe 21 tablets", or "words to
-          revisit". Persist in localStorage.
+          revisit". Saved in the current workspace.
         </P>
         <H3>Create & populate</H3>
         <P>
@@ -887,42 +887,28 @@ export const SECTIONS: Section[] = [
             pairs better. Common in corpus linguistics.
           </li>
           <li>
-            <b>Chi² (significance)</b>: Yates-corrected χ² test of
-            independence on the 2×2 contingency table. Each pair gets a{" "}
-            <b>p-value</b> from the χ² distribution with 1 degree of
-            freedom — the probability you'd observe the joint count by
-            chance under independence.
+            <b>Chi²</b> ranks pairs by the Yates-corrected statistic.
+            The probability column uses Fisher’s exact test for every ranking.
           </li>
           <li>
-            <b>Raw count</b>: just how often the pair appears together.
-            Useful as a sanity check; otherwise tends to surface frequent
-            words paired with frequent words.
+            <b>Raw count</b> ranks pairs by the number of inscriptions
+            in which both words appear.
           </li>
         </ul>
-        <H3>p-value and Bonferroni</H3>
+        <H3>Probability and comparison family</H3>
         <P>
-          The p-value column is always visible. Lower is more significant
-          — by convention, p &lt; 0.05 is "statistically significant" and
-          p &lt; 0.001 is "highly significant" (color-coded green / amber
-          / gray). With thousands of pairs being tested at once, raw p
-          values vastly overstate significance because of the
-          multiple-comparison problem; the <b>Bonferroni</b> checkbox
-          multiplies each p by the number of tests to control the
-          family-wise error rate. Leave it on whenever screening large numbers
-          of pairs at once.
+          The default Bonferroni correction multiplies the two-sided Fisher
+          probability by the number of possible pairs of multi-sign types
+          in scope, capped at 1. This includes unobserved pairs.
+          The observed-only option is exploratory. With correction off,
+          the table displays raw probabilities.
         </P>
         <H3>sig only</H3>
         <P>
-          Filter to pairs with adjusted p &lt; 0.05. Combine with the χ²
-          tab to find the genuine statistically-supported collocations.
-        </P>
-        <H3>Fisher's exact (F button)</H3>
-        <P>
-          Each row has an <code>F</code> button that computes the{" "}
-          <b>Fisher's exact</b> two-sided p-value for that single pair.
-          Fisher's is the gold standard for 2×2 tables (especially with
-          small expected counts) but is computationally expensive, so it's
-          on-demand only. Result appears in a callout below the table.
+          Keep pairs with a probability below 0.05 under the selected
+          adjustment. Use the F button to inspect expected joint counts
+          and the distribution by site and period. Concentration in one
+          archive or formula can account for a pattern.
         </P>
         <H3>95% CI</H3>
         <P>
@@ -938,14 +924,9 @@ export const SECTIONS: Section[] = [
         </P>
         <H3>Small-N warning ⚠</H3>
         <P>
-          Any pair whose joint count is ≤ 5 gets a small amber{" "}
-          <span style={{ color: "var(--am)" }}>⚠</span> next to its joint
-          cell. The χ² normal approximation is unreliable below ~5 expected
-          per cell, so even an impressively low p value should be
-          cross-checked with the <code>F</code> button (Fisher's exact) for
-          flagged rows. A footnote appears below the table whenever any
-          flagged rows are visible. The flag carries through into the
-          captured-report snippet so saved findings preserve the caveat.
+          An amber warning means at least one expected cell count is below
+          five. In sparse tables, treat χ² and G² with caution. The table,
+          CSV and saved report all use the same exact probabilities.
         </P>
         <H3>Collocates of a word</H3>
         <P>
@@ -2535,8 +2516,7 @@ export const SECTIONS: Section[] = [
         </P>
         <H3>Save queries</H3>
         <P>
-          Name and save a query, recall it any time. Stored in
-          localStorage. Saved queries are also what the diff dropdown reads
+          Name and save a query, recall it any time. Stored in this workspace. Saved queries are also what the diff dropdown reads
           from.
         </P>
         <H3>Do something with the result</H3>
@@ -3170,8 +3150,10 @@ export const SECTIONS: Section[] = [
           <li>Display settings</li>
         </ul>
         <P>
-          All under <code>localStorage</code> keys prefixed with{" "}
-          <code>linear-a-workbench:</code>. The <b>single best safeguard</b>{" "}
+          Each edition has its own IndexedDB workspace with a browser
+          storage mirror. The first migration preserves a downloadable
+          copy under Workspace and recovery. If a save fails, export the
+          draft before discarding it or closing the tab. The best safeguard{" "}
           is the <ModuleLink to="export">Data Export</ModuleLink> module's{" "}
           <b>Backup &amp; restore</b> section — one JSON file containing
           everything, restorable on this or another machine. The Annotations
@@ -3276,6 +3258,13 @@ export const SECTIONS: Section[] = [
       "offline self-host self hosting github fork clone run local download source repository readme install own copy host",
     body: (
       <>
+        <P>
+          After a successful first installation the shell, bundled corpus,
+          analysis workers and fonts work offline. The browser can keep up
+          to 60 recently opened local images and commentary pages. Updates
+          and storage eviction can clear this cache. PDFs, remote datasets
+          and the API still need a server.
+        </P>
         <P>
           The whole workbench is open source. If you want to run it without an
           internet connection, host your own copy, or fork the project, the

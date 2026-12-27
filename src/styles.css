@@ -2520,3 +2520,25 @@ mark.help-hl,
   align-items: center;
 }
 
+
+/* Keep research decisions and failed writes readable on narrow screens. */
+dialog.comparison-review {
+  margin: auto;
+  max-width: min(92vw, 35rem);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 1.5rem;
+  color: var(--text);
+  background: var(--surface-1);
+}
+dialog.comparison-review[open] { display: grid; gap: 1rem; }
+dialog.comparison-review::backdrop { background: rgb(0 0 0 / 60%); }
+.storage-notice {
+  max-height: 30vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-color: var(--am);
+  margin: .5rem;
+  flex-shrink: 0;
+}
+.storage-notice .toolbar { margin-top: .5rem; }

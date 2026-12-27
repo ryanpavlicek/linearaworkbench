@@ -91,7 +91,7 @@ export interface Collection {
 export interface Finding {
   study?: {
     version:string; method:string; corpus:string; selection:string; settings:string;
-    output:string; scope:CorpusScope; selectedIds?:string[]; overrides?:PhoneticOverrides;
+    output:string; scope:CorpusScope; selectedIds?:string[]; size?:number; overrides?:PhoneticOverrides;
     evidence?:Record<string,OverrideEvidence>; dependencies?:string;
   };
   id: string;

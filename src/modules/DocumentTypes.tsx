@@ -61,6 +61,7 @@ export const isCountableNumeral = (w: string): boolean =>
   isNumeralToken(w) && /[0-9¹²³⁴⁵⁶⁷⁸⁹⁰⅟₁₂₃₄₅₆₇₈₉₀]/.test(w);
 
 export default function DocumentTypes() {
+  const scriptId = useWorkbench(s => s.scriptId);
   const scoped = useScopedCorpus();
   const setScope = useWorkbench((s) => s.setScope);
   const [selected, setSelected] = useState<string | null>(null);
@@ -100,7 +101,7 @@ export default function DocumentTypes() {
       if (ins.support)
         t.rawSupports.set(ins.support, (t.rawSupports.get(ins.support) ?? 0) + 1);
       if (ins.site) t.sites.set(ins.site, (t.sites.get(ins.site) ?? 0) + 1);
-      const cat = heuristicCategory(ins);
+      const cat = heuristicCategory(ins, scriptId);
       t.categories.set(cat, (t.categories.get(cat) ?? 0) + 1);
       if (t.ids.length < 30) t.ids.push(ins.id);
       let hasNum = false;
@@ -114,7 +115,7 @@ export default function DocumentTypes() {
       if (hasNum) t.withNumerals++;
     }
     return m;
-  }, [scoped.inscriptions]);
+  }, [scoped.inscriptions, scriptId]);
 
   const rows = useMemo(
     () =>

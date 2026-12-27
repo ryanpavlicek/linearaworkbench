@@ -8,7 +8,8 @@
 // Format is intentionally simple JSON so it can be inspected, hand-edited,
 // or migrated by anything that reads JSON.
 
-import { PREFIX,currentEdition,checkpoint,oldCustomPrefix,whenCommitted,restoreChanges } from "./persistence";
+import {LEGACY_EDITION,PUBLISHED_EDITION,storagePrefix} from "./workspace";
+import { PREFIX,currentEdition,checkpoint,oldCustomPrefix,previousEdition,whenCommitted,restoreChanges } from "./persistence";
 
 const BACKUP_VERSION = 1;
 export const BACKUP_KIND = "linear-a-workbench-backup";
@@ -21,6 +22,7 @@ const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
  * corpus loads, version bumps, and tab navigation never trigger PUTs.
  */
 export const RESEARCH_IGNORED_KEYS: ReadonlySet<string> = new Set([
+  "workspace-id",
   "active-module",
   "last-seen-version",
   "lb-sign-frequencies",
@@ -40,20 +42,33 @@ export interface BackupFile {
 }
 
 /** Snapshot every prefixed key into a versioned backup object. */
-export function buildBackup(){return fromStorage(PREFIX,currentEdition())}
-
-export function olderCustomBackup():BackupFile|null {
-  const prefix=oldCustomPrefix();
-  if(!prefix)return null;
-  const result=fromStorage(prefix,prefix.slice("linear-a-workbench-".length,-1));
-  return Object.keys(result.data).length?result:null;
+export function backupId(){
+  return currentEdition()==="bundled"?PUBLISHED_EDITION:currentEdition();
 }
+export function buildBackup(){return fromStorage(PREFIX,backupId())}
 
+export function olderCustomBackup(preview=false):BackupFile|null {
+  const recovered=previousEdition();
+  const prefix=preview && recovered ? storagePrefix(recovered):oldCustomPrefix();
+  if(!prefix || (preview&&!recovered))return null;
+  const result=fromStorage(prefix,preview?recovered!:prefix.slice("linear-a-workbench-".length,-1));
+  return Object.keys(result.data).some(key=>key!=="workspace-id")?result:null;
+}
+function markers(file:BackupFile) {
+  return [file.edition,file.workspaceId,file.data["workspace-id"]].filter(id=>id!==undefined);
+}
+function belongsHere(file:BackupFile){
+  const ids=markers(file);
+  if(!ids.length)return currentEdition()==="bundled";
+  const id=ids[0];
+  return ids.every(value=>value===id) && (id===backupId() || id===currentEdition());
+}
+// Only manual imports may explicitly reassign a matching older backup.
 export function isRelatedLegacy(file:BackupFile){
   const prior=oldCustomPrefix()?.slice("linear-a-workbench-".length,-1);
-  return !!prior && file.edition===prior &&
-    (file.workspaceId===undefined || file.workspaceId===prior) &&
-    (file.data["workspace-id"]===undefined || file.data["workspace-id"]===prior);
+  const ids=markers(file);
+  return typeof ids[0]==="string" && ids[0].length>0 && ids.every(value=>value===ids[0]) &&
+    (currentEdition()==="bundled"?ids[0]===LEGACY_EDITION:ids[0]===prior||ids[0]===previousEdition());
 }
 
 function fromStorage(prefix:string,edition:string): BackupFile {
@@ -76,6 +91,7 @@ function fromStorage(prefix:string,edition:string): BackupFile {
     }
     data[key] = value;
   }
+  if(edition!==PUBLISHED_EDITION)data["workspace-id"]=edition;
   return {
     kind: BACKUP_KIND,
     edition,
@@ -238,14 +254,14 @@ export function applyBackup(
     };
   }
 
-  const markers = [file.edition, file.workspaceId, file.data["workspace-id"]].filter(id => id !== undefined);
-  if (markers.length ? markers.some(id => id !== currentEdition()) : currentEdition() !== "bundled") {
+  if (!belongsHere(file)) {
     return {ok:false,applied:0,skipped:0,cleared:0,error:"Backup belongs to a different corpus edition. Open its source workspace before restoring."};
   }
   // Stage and validate every entry BEFORE touching localStorage.
   const staged: [string, string][] = [];
   let skipped = 0;
   for (const key of Object.keys(file.data)) {
+    if(key==="workspace-id")continue;
     if (typeof key !== "string" || !key || FORBIDDEN_KEYS.has(key)) {
       skipped++;
       continue;
@@ -422,12 +438,12 @@ export async function restoreBackup(file:BackupFile,mode:RestoreMode):Promise<Re
   if(!await whenCommitted(prefix))return fail("Resolve unsaved work before restoring this backup.");
   if(typeof indexedDB==="undefined")return applyBackup(file,mode,{strict:true});
   if(!isBackupFile(file))return fail("Backup payload failed schema validation.");
-  const markers=[file.edition,file.workspaceId,file.data["workspace-id"]].filter(id=>id!==undefined);
-  if(markers.length?markers.some(id=>id!==currentEdition()):currentEdition()!=="bundled")
+  if(!belongsHere(file))
     return fail("Backup belongs to a different corpus edition.");
   try{
     const incoming=new Map<string,string|null>();
     for(const [key,value] of Object.entries(file.data)){
+      if(key==="workspace-id")continue;
       if(!key||FORBIDDEN_KEYS.has(key))return fail("Invalid backup key.");
       const raw=typeof value==="string"?value:JSON.stringify(value);
       if(typeof raw!=="string")return fail("Invalid backup value.");

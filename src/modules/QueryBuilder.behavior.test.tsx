@@ -149,9 +149,9 @@ describe("M02 — module persistence & local workspace auto-save under StrictMod
       </StrictMode>,
     );
 
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: /query builder/i })).toBeTruthy(),
-    );
+    // Wait for the lazy view before starting the file debounce assertions.
+    expect(await screen.findByRole("heading", { name: /query builder/i },
+      { timeout: 5000 })).toBeTruthy();
 
     // Wait beyond the 600ms debounce after mount: zero PUTs allowed.
     await new Promise((r) => setTimeout(r, 750));

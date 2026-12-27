@@ -1,7 +1,7 @@
 {
   "name": "linear-a-workbench",
   "private": true,
-  "version": "3.0.1",
+  "version": "3.0.2",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "benchmark:browser": "node scripts/benchmark-browser.mjs",
     "test:mutation": "stryker run"
   },
   "dependencies": {

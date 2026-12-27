@@ -1,4 +1,4 @@
-import {whenCommitted} from "../lib/persistence";
+import {ReviewComparison,type ComparisonCandidate} from "../components/ReviewComparison";
 import {useJob} from "../research/useJob";
 import { missing } from "../research/units";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -19,7 +19,7 @@ import {
   type PhoneticWeights,
   type PhoneticScheme,
 } from "../lib/algorithms";
-import type { Confidence, MatchResult, ComparisonEntry } from "../lib/types";
+import type { MatchResult, ComparisonEntry } from "../lib/types";
 import { languageLabel } from "../data/languages";
 import { useScopedCorpus } from "../store/scope";
 import { WordToken } from "../components/WordToken";
@@ -89,8 +89,6 @@ export default function CrossLinguistic() {
   // honor the global Scope like every other analysis surface.
   const allForms = useScopedMultiWords();
   const words = useMemo(()=>allForms.filter(w=>!missing(w.word,hyp).length),[allForms,hyp]);
-  const upsertAnnotation = useWorkbench((s) => s.upsertAnnotation);
-  const toast = useWorkbench((s) => s.toast_show);
 
   const [word, setWord] = useState(
     () => useWorkbench.getState().moduleIntent?.focus ?? "",
@@ -373,33 +371,12 @@ export default function CrossLinguistic() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weights, th, scheme, lang, words, hyp, allLangs]);
 
-  const [replaceReading,allowReplacement]=useState(false);
-  const [review,setReview] = useState<{la:string; citation:string; meaning:string}|null>(null);
-  const [confidence,setConfidence] = useState<Confidence|"">("");
+  const [review,setReview] = useState<ComparisonCandidate|null>(null);
   const unresolved = missing(word.toUpperCase().trim(),hyp);
-  function saveMatch(
-    la: string,
-    m: { word: string; meaning: string; lang: string; dist: number },
-  ) {
-    const laU = la.toUpperCase().trim();
-    if (!laU || !m.meaning) return;
-    allowReplacement(false);
-    setConfidence("");
-    setReview({la:laU,meaning:m.meaning,citation:languageLabel(m.lang)+" • "+m.word+" • "+m.meaning+
-      " • distance "+m.dist.toFixed(3)+" • "+provenance});
-  }
-  async function confirm() {
-    if(!confidence || !review) return;
-    const {la,meaning,citation}=review;
-    const old=useWorkbench.getState().annotations.find(a=>a.target.kind==="word"&&a.target.value===la);
-    upsertAnnotation({kind:"word",value:la},{
-      proposedMeaning: old&&!replaceReading ? old.proposedMeaning : meaning,
-      confidence:old&&!replaceReading ? old.confidence : confidence,
-      notes:[old?.notes, citation+" • reviewer confidence "+confidence].filter(Boolean).join("\n"),
-    });
-    if(!await whenCommitted()){toast("Comparison has unsent edits.","error");return}
-    toast("Saved reviewed comparison for "+la);
-    setReview(null);
+  function saveMatch(la:string, match:ComparisonCandidate["match"]){
+    const target=la.toUpperCase().trim();
+    if(!target||!match.meaning||missing(target,hyp).length)return;
+    setReview({target,match,method:provenance});
   }
 
   return (
@@ -408,16 +385,7 @@ export default function CrossLinguistic() {
       <p className="dim">{words.length} fully mapped forms in scope · {allForms.length-words.length} withheld.
         A distance is a spelling similarity. Use the Evidence Lab to compare against shuffled readings.</p>
       {word.trim() && unresolved.length>0 && <p role="status">Reading needed for {unresolved.join(", ")}. Set an explicit value in Sound Shift to enable scoring.</p>}
-      {review && <div className="callout" role="dialog" aria-label="Review comparison">
-        <h4>Review {review.la}</h4><p>{review.citation}</p>
-        <p>This comparison will be appended to the notes. Existing meanings and confidence are kept by default.</p>
-        <label><input type="checkbox" checked={replaceReading} onChange={e=>allowReplacement(e.target.checked)}/>
-          Replace any existing meaning and confidence with this proposal</label>
-        <label>Confidence <select value={confidence} onChange={e=>setConfidence(e.target.value as Confidence)}>
-        <option value="">Choose…</option>{["low","medium","high"].map(v=><option key={v}>{v}</option>)}</select></label>
-        <button className="btn" disabled={!confidence} onClick={confirm}>Save reviewed comparison</button>
-        <button className="btn" onClick={()=>setReview(null)}>Cancel</button>
-      </div>}
+      {review && <ReviewComparison candidate={review} close={()=>setReview(null)}/>}
       <div className="callout">
         <h4>Phonetic distance matcher</h4>
         <p>
@@ -749,7 +717,7 @@ export default function CrossLinguistic() {
                             dist: r.dist,
                           })
                         }
-                        title={`Record “${r.match.meaning}” as your proposed meaning for ${word.toUpperCase()}`}
+                        title={`Review “${r.match.meaning}” as your proposed meaning for ${word.toUpperCase()}`}
                       >
                         ✎ Use
                       </button>
@@ -970,7 +938,7 @@ export default function CrossLinguistic() {
                       <button
                         className="btn btn-outline btn-sm"
                         onClick={() => saveMatch(word, m)}
-                        title={`Record “${m.meaning}” as your proposed meaning for ${word.toUpperCase()}`}
+                        title={`Review “${m.meaning}” as your proposed meaning for ${word.toUpperCase()}`}
                       >
                         ✎ Use
                       </button>
@@ -1024,7 +992,7 @@ export default function CrossLinguistic() {
                       <button
                         className="btn btn-outline btn-sm"
                         onClick={() => saveMatch(r.la, r.match)}
-                        title={`Record “${r.match.meaning}” as your proposed meaning for ${r.la}`}
+                        title={`Review “${r.match.meaning}” as your proposed meaning for ${r.la}`}
                       >
                         ✎ Use
                       </button>

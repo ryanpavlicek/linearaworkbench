@@ -378,7 +378,7 @@ export default function DataExport() {
     if (!pending) return;
     let file=pending;
     if(isRelatedLegacy(file)){
-      if(!window.confirm("Version 3.0.0 could share an ID between different sign inventories. Verify the original text and sign map first. Assign this backup to the current edition?"))return;
+      if(!window.confirm("This backup comes from an earlier workspace. Verify the original transcription, support labels and sign inventory before proceeding. Assign the records to this edition?"))return;
       file={...file,workspaceId:currentEdition(),edition:currentEdition(),data:{...file.data}};
       delete file.data["workspace-id"];
     }
@@ -614,6 +614,13 @@ export default function DataExport() {
           if(file)setPending(file);
           else toast("No 3.0.0 browser records matched this corpus.");
         }}>Review 3.0.0 records for this custom corpus</button>
+      )}
+      {currentEdition()!=="bundled" && (
+        <button className="btn btn-outline" onClick={()=>{
+          const file=olderCustomBackup(true);
+          if(file)setPending(file);
+          else toast("No matching research preview records were found.");
+        }}>Review pre-release workspace</button>
       )}
       <FolderSyncCard key={currentEdition()} onLoadBackup={setPending} />
 

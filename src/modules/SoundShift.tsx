@@ -1,3 +1,4 @@
+import {textInput} from "../lib/findingContext";
 import { missing } from "../research/units";
 import { useMemo, useState } from "react";
 import { getActivePhoneticMap } from "../lib/signKeys";
@@ -70,7 +71,7 @@ export default function SoundShift() {
   // YOUR word list (a collection) instead of the auto-selected words —
   // e.g. the libation vocabulary, or your accepted name candidates.
   const collections = useWorkbench((s) => s.collections);
-  const [evalSource, setEvalSource] = useState<string>("auto");
+  const [evalSource, setEvalSource] = useState<string>(()=>textInput("evalSource","auto"));
   const wordCollections = useMemo(
     () =>
       collections
@@ -257,7 +258,7 @@ export default function SoundShift() {
               ? `\nAvg match score ${agg.avgStd.toFixed(3)} → ${agg.avgMod.toFixed(3)} (net ${agg.net >= 0 ? "+" : ""}${agg.net.toFixed(3)}); ${agg.improved} improved / ${agg.worsened} worsened / ${agg.same} unchanged of ${deltaRows.length} evaluated words.`
               : "")
           }
-          payload={{ overrides: hyp }}
+          payload={{ overrides: hyp, evalSource }}
           reportFn={() => {
             const slice = deltaRows.slice(0, 50);
             type R = (typeof slice)[number];

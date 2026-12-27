@@ -13,52 +13,9 @@ import {
   snippetWrap,
   type SnippetColumn,
 } from "../lib/reportSnippet";
-import {
-  chiSquared2x2,
-  cooccurrencePairs,
-  fishersExact,
-  logLikelihoodRatio2x2,
-  pmiInterval,
-} from "../lib/algorithms";
+import { computePairs,adjustedProbability } from "../lib/collocation";
 
 type Metric = "pmi" | "count" | "loglik" | "chi2";
-
-interface Pair {
-  a: string;
-  b: string;
-  joint: number;
-  countA: number;
-  countB: number;
-  pmi: number;
-  pmiLow: number;
-  pmiHigh: number;
-  loglik: number;
-  chi2: number;
-  pValue: number;
-}
-
-// Every pair's marginal counts (shared counting core in lib/algorithms)
-// plus the four collocation measures: PMI, G² (log-likelihood),
-// Yates-corrected χ² (with its associated p-value), and the joint count.
-function computePairs(
-  inscriptions: { words: string[] }[],
-): { pairs: Pair[]; total: number } {
-  const { pairs: base, total } = cooccurrencePairs(inscriptions);
-  const pairs: Pair[] = base.map(({ a, b, joint, countA, countB, pmi }) => {
-    const [pmiLow, pmiHigh] = pmiInterval(joint, countA, countB, total);
-    // Dunning (1993) log-likelihood ratio — full 4-cell G², not the
-    // single-cell shortcut. Asymptotically χ²(1); more robust than χ² for
-    // sparse pairs. See logLikelihoodRatio2x2 in algorithms.ts.
-    const loglik = logLikelihoodRatio2x2(joint, countA, countB, total);
-    const chi2 = chiSquared2x2(joint, countA, countB, total);
-    const pValue = fishersExact(joint, countA, countB, total);
-    return {
-      a, b, joint, countA, countB,
-      pmi, pmiLow, pmiHigh, loglik, chi2, pValue,
-    };
-  });
-  return { pairs, total };
-}
 
 function formatP(p: number, corrected: number | null): string {
   // corrected p = p × N (Bonferroni), clamped to 1
@@ -75,15 +32,8 @@ function sigClass(p: number, corrected: number | null): string {
   return "score-lo";
 }
 
-// Conventional threshold below which χ²'s normal approximation gets dicey
-// (expected cell counts fall below ~5). We flag any pair whose observed joint
-// count is at or below this so the user is reminded that the reported
-// p-value should be cross-checked against Fisher's exact — and that "high
-// PMI" on a 3-tablet co-occurrence is structurally fragile evidence even if
-// the p looks impressive.
 const LOW_N = 5;
-const LOW_N_NOTE =
-  "Sparse pair with at most five joint observations. The table uses Fisher’s exact test. Inspect the contributing sites and periods.";
+const LOW_N_NOTE = "At least one expected cell is below 5. Interpret χ² and G² cautiously. The p-value uses Fisher’s exact test.";
 
 export default function Cooccurrence() {
   const records = useScopedCorpus().inscriptions;
@@ -144,16 +94,9 @@ export default function Cooccurrence() {
     rp.collocatesOnly===true || (initialIntent?.tab === "collocates" && !!initialIntent?.focus),
   );
 
-  const { pairs, total } = useMemo(
-    () => computePairs(inscriptions),
-    [inscriptions],
+  const { pairs, total, familySize:eligibleFamily } = useMemo(
+    () => computePairs(inscriptions), [inscriptions],
   );
-
-  // Bonferroni-corrected p uses N tests = number of pairs being tested.
-  const eligibleFamily = useMemo(()=>{
-    const n=new Set(inscriptions.flatMap(r=>r.words.filter(w=>w.includes("-")))).size;
-    return n*(n-1)/2;
-  },[inscriptions]);
   const family = observedOnly ? pairs.length : eligibleFamily;
   const correctionN = bonferroni ? family : null;
   const current = fisherFor && pairs.find(p=>p.a+"|"+p.b===fisherFor);
@@ -199,12 +142,7 @@ export default function Cooccurrence() {
 
   const resultsPage = useResultPage(visible,50,"Word pair pages");
   const offset = resultsPage.start;
-  const fisherValue = useMemo(() => {
-    if (!fisherFor) return null;
-    const pair = pairs.find((p) => `${p.a}|${p.b}` === fisherFor);
-    if (!pair) return null;
-    return fishersExact(pair.joint, pair.countA, pair.countB, total);
-  }, [fisherFor, pairs, total]);
+  const fisherValue = current ? current.pValue : null;
 
   const metricLabel =
     metric === "pmi"
@@ -241,7 +179,7 @@ export default function Cooccurrence() {
 
   function exportCsv() {
     const rows: (string | number)[][] = [
-      ["rank", "word_a", "word_b", "joint", "pmi", "loglik_g2", "chi2", "fisher_raw", "adjusted_or_raw", "family", "comparison_family", "unit", "count_a", "count_b"],
+      ["rank", "word_a", "word_b", "joint", "pmi", "loglik_g2", "chi2", "fisher_raw", "adjusted_or_raw", "family", "comparison_family", "unit", "count_a", "count_b", "expected_joint", "min_expected_cell", "n", "tests", "method"],
     ];
     visible.forEach((p, i) =>
       rows.push([
@@ -252,9 +190,9 @@ export default function Cooccurrence() {
         p.pmi.toFixed(4),
         p.loglik.toFixed(4),
         p.chi2.toFixed(4),
-        p.pValue, Math.min(1,p.pValue*(correctionN??1)), family, observedOnly ? "observed-only" : "all eligible", grouped && bundled ? "object" : "record",
+        p.pValue, adjustedProbability(p.pValue,correctionN), family, observedOnly ? "observed-only" : "all eligible", grouped && bundled ? "object" : "record",
         p.countA,
-        p.countB,
+        p.countB, p.expected, p.minExpected, total, correctionN??1, "two-sided Fisher",
       ]),
     );
     downloadFile(
@@ -403,10 +341,10 @@ export default function Cooccurrence() {
               {
                 label: "Joint",
                 render: (p) =>
-                  p.joint <= LOW_N
+                  p.minExpected < LOW_N
                     ? `${esc(p.joint)} <span style="color:#b45309;" title="${esc(LOW_N_NOTE)}">⚠</span>`
                     : esc(p.joint),
-                md: (p) => (p.joint <= LOW_N ? `${p.joint} ⚠` : String(p.joint)),
+                md: (p) => (p.minExpected < LOW_N ? `${p.joint} ⚠` : String(p.joint)),
                 align: "right",
               },
               { label: "PMI", render: (p) => esc(p.pmi.toFixed(2)), align: "right" },
@@ -471,7 +409,7 @@ export default function Cooccurrence() {
                   </td>
                   <td className="numeral">
                     {p.joint}
-                    {p.joint <= LOW_N && (
+                    {p.minExpected < LOW_N && (
                       <span
                         style={{
                           color: "var(--am)",
@@ -552,13 +490,13 @@ export default function Cooccurrence() {
       </div>
 
       {resultsPage.pager}
-      {visible.some((p) => p.joint <= LOW_N) && (
+      {visible.some((p) => p.minExpected < LOW_N) && (
         <div
           className="dim"
           style={{ fontSize: 11, marginTop: 6, lineHeight: 1.5 }}
         >
           <span style={{ color: "var(--am)", marginRight: 4 }}>⚠</span>
-          Sparse pair (joint count ≤ {LOW_N}). Use <b>F</b> to inspect the counts by site and period.
+          Sparse pair (an expected cell is below {LOW_N}). Use <b>F</b> to inspect the counts by site and period.
         </div>
       )}
 
@@ -595,6 +533,7 @@ export default function Cooccurrence() {
               </span>
             )}
           </div>
+          {current && <p>Joint {current.joint}, expected {current.expected.toPrecision(4)} · minimum expected cell {current.minExpected.toPrecision(4)}</p>}
           {current && (["site","context"] as const).map(by=>{
             const result=stratified(inscriptions,current.a,current.b,by);
             return <div key={by}>Within {by==="site"?"site":"period"} • {result.observed} · summed expected count {result.expected.toFixed(2)} (descriptive)</div>;

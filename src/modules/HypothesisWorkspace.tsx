@@ -1,11 +1,9 @@
-import {input} from "../lib/findingContext";
 import { missing } from "../research/units";
 import { useMemo, useState } from "react";
 import { useWorkbench, getAllLanguages } from "../store/workbench";
 import { useMultiWords, csvEscape, downloadFile } from "../lib/helpers";
 import { phoneticDistance, wordToPhonetic } from "../lib/algorithms";
-import { PHONETIC_MAP } from "../data/phoneticMap";
-import { phoneticKeyOf } from "../lib/signKeys";
+import { lookupPhonetic, phoneticKeyOf } from "../lib/signKeys";
 import { WordToken } from "../components/WordToken";
 import { SaveFindingButton } from "../components/SaveFindingButton";
 import {
@@ -29,9 +27,12 @@ export default function HypothesisWorkspace() {
 
   const [name, setName] = useState("");
   const [compare, setCompare] = useState(false);
-  const [diff, setDiff] = useState(()=>typeof input("a")==="string"&&typeof input("b")==="string");
-  const [aIdx, setAIdx] = useState(()=>Math.max(0,saved.findIndex(h=>h.name===input("a"))));
-  const [bIdx, setBIdx] = useState(()=>{const i=saved.findIndex(h=>h.name===input("b"));return i<0?1:i});
+  const pair = useWorkbench.getState().moduleIntent?.payload;
+  const left = saved.findIndex(h => h.name === pair?.a && (!pair?.leftTime || pair.leftTime === h.timestamp));
+  const right = saved.findIndex(h => h.name === pair?.b && (!pair?.rightTime || pair.rightTime === h.timestamp));
+  const [diff, setDiff] = useState(left >= 0 && right >= 0);
+  const [aIdx, setAIdx] = useState(left >= 0 ? left : 0);
+  const [bIdx, setBIdx] = useState(right >= 0 ? right : 1);
 
   // Pairwise diff of two saved snapshots: which sign values differ, and how
   // the affected words' best cross-linguistic match score changes from A to
@@ -52,8 +53,8 @@ export default function HypothesisWorkspace() {
     ]);
     const signDiffs: { sign: string; a: string; b: string }[] = [];
     for (const s of keys) {
-      const av = A.overrides[s] ?? PHONETIC_MAP[s] ?? "?";
-      const bv = B.overrides[s] ?? PHONETIC_MAP[s] ?? "?";
+      const av = lookupPhonetic(s, A.overrides) ?? "?";
+      const bv = lookupPhonetic(s, B.overrides) ?? "?";
       if (av !== bv) signDiffs.push({ sign: s, a: av, b: bv });
     }
     signDiffs.sort((x, y) => x.sign.localeCompare(y.sign));
@@ -420,7 +421,7 @@ export default function HypothesisWorkspace() {
                       : "") +
                     `.\nAvg best-match score ${(diffData.avgA * 100).toFixed(0)}% → ${(diffData.avgB * 100).toFixed(0)}% over ${diffData.wordDiffs.length} affected words.`
                   }
-                  payload={{ a: diffData.A.name, b: diffData.B.name }}
+                  payload={{ a: diffData.A.name, b: diffData.B.name, leftTime: diffData.A.timestamp, rightTime: diffData.B.timestamp }}
                   reportFn={() => {
                     const slice = diffData.wordDiffs;
                     type R = (typeof slice)[number];

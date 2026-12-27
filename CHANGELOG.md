@@ -4,6 +4,13 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 3.0.2 — 2026-12-27
+
+- Recover pre-release workspaces by explicit import, verify drafts before retrying across reloads, and preserve independent edits when another tab reorders records.
+- Restore separate append and replace actions for comparison evidence. Check the saved selection, dependencies and report when reopening new findings.
+- Export expected counts and the active test family, and bring back the browser timing and research regression checks.
+- Attach the local app and checksum to the source release so that Zenodo receives one publication event per version.
+
 ## 3.0.1 — 2026-12-27
 
 - Protect research edits, restores, folder backups and imported reading maps across editions. See [workspace recovery](docs/WORKSPACES.md).

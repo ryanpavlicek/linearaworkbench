@@ -57,7 +57,7 @@ their tarballs deterministically (sorted entries, zeroed owner/mtime,
 | Tag pattern | Asset | Built by | Contents |
 | --- | --- | --- | --- |
 | `lineara-images-v<N>` | `lineara-images.tar.gz` | `release-images.yml` | `public/upstream/images/` — the facsimile/photograph mirror (© École Française d'Athènes; academic reference only). Fetched by `aegean.data.fetch("lineara-images")`. |
-| `workbench-app-v<semver>` | `workbench-app.tar.gz` | `release-app.yml` | The built app (relative base, self-hosted fonts, corpus + commentary + static API included; the images and papers mirrors excluded — pyaegean serves the imagery from its own cached `lineara-images` asset at `upstream/images/`). |
+| `v<semver>` from 3.0.2 | `workbench-app.tar.gz` | `release-3.yml` | The [versioned release](RELEASING.md) includes a relative-path app with fonts, corpus, commentary and static API. PyAegean serves imagery from its cached `lineara-images` asset at `upstream/images/`. The app archive omits image and paper mirrors. |
 
 ## The parity fixtures
 

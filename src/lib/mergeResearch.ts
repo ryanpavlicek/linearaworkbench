@@ -44,6 +44,14 @@ export function mergeRecords(before:string|null,current:string|null,next:string,
       if (remote.has(id)) merged.set(id,other);
       else merged.delete(id);
     }
-    return {raw:JSON.stringify(list?[...merged.values()]:Object.fromEntries(merged)),conflict:false};
+    if(!list)return {raw:JSON.stringify(Object.fromEntries(merged)),conflict:false};
+    const order=(m:Map<string,unknown>)=>[...m.keys()].filter(id=>original.has(id)&&merged.has(id));
+    const baseOrder=order(original), localOrder=order(mine), remoteOrder=order(remote);
+    if(!same(baseOrder,remoteOrder)){
+      if(!same(baseOrder,localOrder)&&!same(localOrder,remoteOrder))return conflict;
+      const ids=new Set([...remote.keys(),...mine.keys()]);
+      return {raw:JSON.stringify([...ids].filter(id=>merged.has(id)).map(id=>merged.get(id))),conflict:false};
+    }
+    return {raw:JSON.stringify([...merged.values()]),conflict:false};
   } catch {return conflict}
 }
