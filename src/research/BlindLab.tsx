@@ -201,6 +201,25 @@ function Coordinator({ cases, bundled, edition }: { cases: Case[]; bundled: bool
           c.best?.distance.toFixed(2) ?? "—",
         ])}
       />
+      <details>
+        <summary>Within-sign variation by hand and variant</summary>
+        <p>
+          One row per pair of crops of the same proposed sign across objects. These pairs can share
+          witnesses. Similarity does not assign a scribe.
+        </p>
+        <Table
+          headers={["Sign", "Objects", "Hands", "Variants", "Distance"]}
+          rows={computed.flatMap((c) =>
+            c.sameLabel.map((m) => [
+              c.reading,
+              c.object + " / " + m.object,
+              (c.hand || "—") + " / " + (m.hand || "—"),
+              (c.variant || "—") + " / " + (m.variant || "—"),
+              m.distance.toFixed(2),
+            ]),
+          )}
+        />
+      </details>
       <div className="lab-line">
         <button
           onClick={() => json("private-key-" + p.batch.slice(0, 8), { edition, cases, batch: p.batch })}

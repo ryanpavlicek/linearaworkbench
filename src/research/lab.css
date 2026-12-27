@@ -20,3 +20,7 @@
 .lab details {margin:8px 0}
 .lab .lab-prominent {font-size:1.35em;font-weight:600}
 .lab progress{accent-color:var(--ac);max-width:100%}
+.lab .lab-map {margin:12px 0 20px;overflow:auto}
+.lab .lab-map svg {display:block;width:100%;max-width:880px;min-width:590px;fill:currentColor;font-size:13px}
+.lab .lab-map figcaption {font-size:13px;margin-top:8px}
+.lab .lab-map g[role=button]:is(:hover,:focus) rect {stroke-width:2;stroke-opacity:1}

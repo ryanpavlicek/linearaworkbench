@@ -4,7 +4,7 @@ import {loadRealCorpus,realCorpus} from "../test/corpusFixture";
 import {studyContext,useWorkbench,outputDigest} from "../store/workbench";
 import {applyBackup,buildBackup,isRelatedLegacy,olderCustomBackup} from "../lib/backup";
 import {previousEdition} from "../lib/persistence";
-import {bundledEdition,PUBLISHED_EDITION,LEGACY_EDITION,storagePrefix} from "../lib/workspace";
+import {bundledEdition,PUBLISHED_EDITION,PRIOR_EDITION,LEGACY_EDITION,storagePrefix} from "../lib/workspace";
 import {mergeRecords} from "../lib/mergeResearch";
 import {computePairs,adjustedProbability} from "../lib/collocation";
 import {stratified} from "./units";
@@ -18,6 +18,9 @@ it("pins the public corpus and keeps legacy assignment separate from automatic r
   expect(bundledEdition(realCorpus().inscriptions)).toBe(PUBLISHED_EDITION);
   expect(copy.edition).toBe(PUBLISHED_EDITION);
   expect(copy.workspaceId).toBe(PUBLISHED_EDITION);
+  const prior={...copy,edition:PRIOR_EDITION,workspaceId:PRIOR_EDITION};
+  expect(isRelatedLegacy(prior)).toBe(true);
+  expect(applyBackup(prior,'merge',{strict:true}).ok).toBe(false);
   const legacy={...copy,edition:undefined,workspaceId:LEGACY_EDITION};
   expect(isRelatedLegacy(legacy)).toBe(true);
   expect(applyBackup(legacy,"merge",{strict:true}).ok).toBe(false);

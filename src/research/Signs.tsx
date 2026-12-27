@@ -209,7 +209,7 @@ function Plate({focus,bundled,rows,proposals,save,queue}:Props&{queue:(c:Case)=>
           image:ptm||localImage?file:name,rect:rect??undefined,features,light:ptm?[angle,lift]:undefined
         })}>Save attributed reading</button>
         {pixels&&<><TracePreview pixels={pixels}/>
-        <button disabled={!source.trim()||!features.length} onClick={()=>{
+        <button disabled={!source.trim()||!features.length||+prob<0||+prob>1} onClick={()=>{
           try{
             queue({code:crypto.randomUUID(),pixels,hand:focus.scribe,record:{
               id:focus.id,line:item.line,token:item.token,position:item.position,

@@ -142,7 +142,7 @@ export function palaeography(cases: Case[], bundled: boolean, damage: boolean, e
   });
   return entries.map(({ c, shape, field, object }) => {
     const seen = new Set<string>();
-    const matches = entries
+    const distancesByCrop = entries
       .flatMap((other) => {
         if (
           object === other.object ||
@@ -157,17 +157,18 @@ export function palaeography(cases: Case[], bundled: boolean, damage: boolean, e
                 object: other.object,
                 hand: other.c.hand,
                 reading: other.c.record.reading,
+                variant: other.c.record.variant,
                 code: other.c.code,
               },
             ]
           : [];
       })
-      .sort((a, b) => a.distance - b.distance)
-      .filter((x) => {
-        if (seen.has(x.object)) return false;
-        seen.add(x.object);
-        return true;
-      });
+      .sort((a, b) => a.distance - b.distance);
+    const matches = distancesByCrop.filter((x) => {
+      if (seen.has(x.object)) return false;
+      seen.add(x.object);
+      return true;
+    });
     return {
       code: c.code,
       object,
@@ -179,6 +180,7 @@ export function palaeography(cases: Case[], bundled: boolean, damage: boolean, e
       length: shape.points.length,
       ink: shape.density,
       matches,
+      sameLabel: distancesByCrop.filter((m) => m.reading === c.record.reading && m.code > c.code),
       best: matches[0] ?? null,
       correct: matches.length ? matches[0].reading === c.record.reading : null,
     };

@@ -4,6 +4,10 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 3.4.0 — 2026-12-27
+
+Freeze and challenge marker claims, inspect counterexamples, and compare known scripts without paired examples. Test recurring sound correspondences and screen seven attributed IE-CoR vocabularies with multiplicity correction.
+
 ## 3.3.0 — 2026-12-27
 
 Compare locally registered sign skeletons across objects or known hands. Export unlabelled packs, check independent reports and preserve adjudications in PyAegean.

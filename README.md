@@ -1,6 +1,8 @@
 # Linear A Research Workbench
 
-**Version 3.3.0** · [Evidence Lab guide](docs/EVIDENCE.md) · [Workspace recovery](docs/WORKSPACES.md) · [Release notes](docs/RELEASE-3.3.0.md)
+**Version 3.4.0** · [Evidence Lab guide](docs/EVIDENCE.md) · [Workspace recovery](docs/WORKSPACES.md) · [Release notes](docs/RELEASE-3.4.0.md)
+
+The [3.4.0 benchmarks](docs/VALIDATION.md) cover 1,721 records, 1,615 provisional objects and seven attributed IE-CoR reference vocabularies.
 
 Start with **Research → Evidence Lab** for physical-object concordances, held-out predictions, blind arithmetic, experimental sign imagery and comparative controls. Download a backup before upgrading. Evidence from the different studies must be interpreted in its archaeological context.
 

@@ -151,6 +151,7 @@ export default function InferenceLab({
         <button onClick={() => expand(!show)}>{show ? "Hide paths" : "Inspect source lines"}</button>
         <Export name="context-network" data={{ word, context, edges }} />
       </div>
+      {context.length > 0 && <ContextMap context={context} word={word} choose={select} />}
       <Table
         headers={[
           "Connected node",
@@ -250,5 +251,103 @@ export default function InferenceLab({
         </>
       )}
     </>
+  );
+}
+
+function ContextMap({
+  context,
+  word,
+  choose,
+}: {
+  context: ReturnType<typeof neighbours>;
+  word: string;
+  choose: (word: string) => void;
+}) {
+  const forms = context.filter((n) => n.node.startsWith("Form · ")).slice(0, 5);
+  const others = context
+    .filter((n) => !n.node.startsWith("Form · ") && !n.node.startsWith("Object · "))
+    .slice(0, 5);
+  const total = Math.max(forms.length, others.length);
+  if (!total) return null;
+  const height = total * 46 + 40;
+  return (
+    <figure className="lab-map">
+      <svg viewBox={`0 0 740 ${height}`} role="group" aria-label={"Leading contexts of " + word}>
+        {[forms, others].map((group, k) =>
+          group.map((n, i) => {
+            const x = k ? 508 : 8,
+              y = 34 + 46 * i;
+            const label = k ? n.node : n.node.slice(7);
+            const visit = () => {
+              if (!k) choose(label);
+            };
+            return (
+              <g key={n.node}>
+                <path
+                  d={`M370 ${height / 2} Q ${k ? 458 : 282} ${y + 16} ${k ? x : x + 224} ${y + 16}`}
+                  stroke="var(--ac)"
+                  strokeOpacity=".5"
+                  strokeWidth={Math.min(7, Math.sqrt(n.objects.length) + 0.5)}
+                  fill="none"
+                />
+                <g
+                  role={k ? undefined : "button"}
+                  tabIndex={k ? undefined : 0}
+                  style={{ cursor: k ? "default" : "pointer" }}
+                  onClick={visit}
+                  onKeyDown={(e) => {
+                    if (!k && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      visit();
+                    }
+                  }}
+                >
+                  <title>{n.node + " · " + n.objects.join(", ")}</title>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={224}
+                    height={32}
+                    rx={6}
+                    fill="var(--surface-1)"
+                    stroke={k ? "currentColor" : "var(--ac)"}
+                    strokeOpacity=".55"
+                  />
+                  <text x={x + 10} y={y + 21}>
+                    {label.length > 23 ? label.slice(0, 22) + "…" : label}
+                  </text>
+                  <text x={x + 214} y={y + 21} textAnchor="end" fill="var(--ac)">
+                    {n.objects.length}
+                  </text>
+                </g>
+              </g>
+            );
+          }),
+        )}
+        <rect
+          x={283}
+          y={height / 2 - 21}
+          width={174}
+          height={42}
+          rx={9}
+          fill="var(--bg)"
+          stroke="var(--ac)"
+          strokeWidth={2}
+        />
+        <text x={370} y={height / 2 + 5} textAnchor="middle" fontWeight="bold">
+          {word.length > 17 ? word.slice(0, 16) + "…" : word}
+        </text>
+        <text x={8} y={20}>
+          Related forms
+        </text>
+        <text x={508} y={20}>
+          Context
+        </text>
+      </svg>
+      <figcaption>
+        Leading neighbours by object count. Select a related form to follow its links. The table includes
+        all witnesses.
+      </figcaption>
+    </figure>
   );
 }
