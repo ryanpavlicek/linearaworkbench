@@ -32,6 +32,12 @@ import {
 
 // ---- UI ---------------------------------------------------------------
 
+function validRows(rows:unknown):rows is FilterRow[]{
+  return Array.isArray(rows) && rows.every(f=>f && typeof f.rid==="string" &&
+    Object.prototype.hasOwnProperty.call(FIELDS,f.field) &&
+    (f.connector===undefined || f.connector==="and" || f.connector==="or"));
+}
+
 export default function QueryBuilder() {
   const inscriptions = useWorkbench((s) => s.corpus.inscriptions);
   const wordIndex = useWorkbench((s) => s.corpus.wordIndex);
@@ -45,15 +51,17 @@ export default function QueryBuilder() {
   const toast = useWorkbench((s) => s.toast_show);
 
   const restored=useWorkbench.getState().moduleIntent?.payload;
-  const [filters, setFilters] = useState<FilterRow[]>(Array.isArray(restored?.filters) &&
-    restored.filters.every(f=>f && Object.prototype.hasOwnProperty.call(FIELDS,f.field)) ? restored.filters : [
+  const [filters, setFilters] = useState<FilterRow[]>(validRows(restored?.filters) ? restored.filters : [
     { rid: "1", field: "site-is", value: "" },
   ]);
   const [output, setOutput] = useState<"inscriptions" | "words">(
     restored?.output==="words"?"words":"inscriptions",
   );
   const [savedQueries, setSavedQueries] = useState<SavedQuery[]>(
-    () => loadJson<SavedQuery[]>(KEYS.savedQueries, []),
+    () => {
+      const current=loadJson<SavedQuery[]>(KEYS.savedQueries, []);
+      return Array.isArray(current)?current.filter(q=>q && validRows(q.filters)):[];
+    },
   );
   const [name, setName] = useState("");
   const [showResults, setShowResults] = useState(true);
@@ -133,10 +141,12 @@ export default function QueryBuilder() {
   );
 
   // Diff target (a saved query selected for set-difference comparison).
-  const diffWith = useMemo(
-    () => savedQueries.find((q) => q.id === diffWithId) ?? null,
-    [savedQueries, diffWithId],
-  );
+  const comparison=restored?.comparison as SavedQuery|undefined;
+  const diffWith = useMemo(()=>{
+    if(comparison && comparison.id===diffWithId && typeof comparison.name==="string" &&
+       validRows(comparison.filters) && (comparison.output==="words" || comparison.output==="inscriptions"))return comparison;
+    return savedQueries.find((q)=>q.id===diffWithId)??null;
+  },[comparison,savedQueries,diffWithId]);
   // Only meaningful when the diff target's output type matches the current one
   // (you can't set-diff inscriptions against words).
   const diffMismatch = !!diffWith && diffWith.output !== output;
@@ -216,8 +226,8 @@ export default function QueryBuilder() {
     count: ([, c]) => c,
     total: ([w]) => wordIndex.get(w)?.count ?? 0,
   }),[wordSortRows,activeWords,wordIndex]);
-  const inscriptionsPage = useResultPage(sortedInscriptions,25,"Query inscription pages");
-  const wordsPage = useResultPage(sortedWords,25,"Query word pages");
+  const inscriptionsPage = useResultPage(sortedInscriptions,25,"Query inscription pages","insPage");
+  const wordsPage = useResultPage(sortedWords,25,"Query word pages","wordPage");
 
   function exportCsv() {
     if (output === "inscriptions") {
@@ -865,9 +875,9 @@ export default function QueryBuilder() {
           defaultTitle={findingTitle}
           summary={findingSummary}
           payload={{
-            insSort, wordSort, filters,
+            insSort, wordSort, filters, insPage:inscriptionsPage.page, wordPage:wordsPage.page,
             output,
-            diffWith: diffWith?.id ?? null,
+            diffWith: diffWith?.id ?? null, comparison:diffWith,
             diffTab: diffSlices ? diffTab : null,
           }}
           disabled={activeCount === 0}

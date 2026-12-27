@@ -257,7 +257,7 @@ export default function CorpusSearch() {
           moduleLabel="Corpus Search"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ q, mode, site, type, scribe, period }}
+          payload={{ q, mode, site, type, scribe, period, page:resultPage.page }}
           disabled={!hasQuery}
         />
       </div>

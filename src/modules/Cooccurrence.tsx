@@ -382,7 +382,7 @@ export default function Cooccurrence() {
           defaultTitle={findingTitle}
           summary={findingSummary}
           label={visible.length > 250 ? "Save top 250" : "Save finding"}
-          payload={{ metric, minJoint, bonferroni, sigOnly, q, grouped, showCI, collocatesOnly, observedOnly, correctionN, method:"two-sided Fisher" }}
+          payload={{ metric, minJoint, bonferroni, sigOnly, q, grouped, showCI, collocatesOnly, observedOnly, correctionN, page:resultsPage.page, method:"two-sided Fisher" }}
           reportFn={() => {
             const rows = visible.slice(0, 250);
             type R = (typeof rows)[number];

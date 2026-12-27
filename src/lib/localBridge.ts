@@ -1,4 +1,4 @@
-import {currentEdition,whenCommitted,unresolved} from "./persistence";
+import {currentEdition,whenCommitted,unresolved,storageStatus} from "./persistence";
 let bridgeEdition:string|null=null;
 // Optional loopback bridge for `aegean workbench --state <workspace.json>`.
 // Active only when the page is served from localhost / 127.0.0.1 / ::1 and
@@ -530,7 +530,9 @@ async function executeSinglePush(
   }
 
   if(bridgeEdition!==null&&bridgeEdition!==currentEdition())return {status:"skipped",reason:"not-ready"};
-  if(!await whenCommitted())return {status:"skipped",reason:"not-ready"};
+  // Start the first PUT synchronously if no write is pending. This pins its
+  // snapshot before a subsequent edit can enqueue the follow-up PUT.
+  if(storageStatus()!=="ready"&&!await whenCommitted())return {status:"skipped",reason:"not-ready"};
   // Always build the backup fresh right before sending so retries or queued
   // pushes NEVER overwrite newer local edits with a stale snapshot.
   let backup: ReturnType<typeof buildBackup>;

@@ -57,12 +57,15 @@ test("the query pages retain the full CSV, sort and saved word selection",async(
   const words=page.getByRole("navigation",{name:"Query word pages"});
   await words.getByText("Next").click();
   await expect(words).toContainText("26–50");
-  await page.locator("main thead th").first().click();
-  const first=await page.locator("main tbody td").first().innerText();
+  await page.locator("main thead th").filter({hasText:/^Word/}).first().click();
+  await expect(words).toContainText("1–25");
+  await words.getByText("Next").click();
+  const first=await page.locator("main tbody td").nth(2).innerText();
   await save(page);
   await reopen(page,/Re-open Query Builder/i);
   await expect(words).toBeVisible();
-  await expect(page.locator("main tbody td").first()).toHaveText(first);
+  await expect(words).toContainText("26–50");
+  await expect(page.locator("main tbody td").nth(2)).toHaveText(first);
 });
 test("grouping and exploratory tests are opt-in changes preserved on replay",async({page})=>{
   await visit(page,"cooc",/Co-occurrence/i);
@@ -144,7 +147,71 @@ test("bulk matching dispatches to a worker and completes",async({page})=>{
   const workers:string[]=[];
   page.on("worker",worker=>workers.push(worker.url()));
   await visit(page,"comp",/Cross-Linguistic Comparator/i);
-  await page.getByRole("button",{name:/Bulk \(top 50\)/i}).click();
+  const bulk=page.getByRole("button",{name:/Bulk \(top 50\)/i});
+  await expect(bulk).toBeEnabled();
+  const elapsed=await bulk.evaluate(button=>{
+    const start=performance.now();
+    (button as HTMLButtonElement).click();
+    return performance.now()-start;
+  });
+  console.log("Bulk dispatch ms",elapsed);
+  expect(elapsed).toBeLessThan(80);
   await expect(page.getByText(/matches from up to 50 fully mapped forms/)).toBeVisible({timeout:20000});
   expect(workers.some(url=>url.includes("jobs.worker"))).toBe(true);
+});
+
+test("a 275-record custom corpus is fully pageable and distinct from bundled notes",async({page})=>{
+  await seed(page);
+  const rows=Array.from({length:275},(_,i)=>({id:"TR"+String(i+1).padStart(3,"0"),words:["KU-RO"]}));
+  await page.route("**/trial.json",route=>route.fulfill({json:{_meta:{script:"lineara",datasetId:"trial"},inscriptions:rows}}));
+  await page.goto("/?corpus=%2Ftrial.json#/m/query");
+  const nav=page.getByRole("navigation",{name:"Query inscription pages"});
+  await expect(nav).toContainText("1–25 of 275",{timeout:20000});
+  for(let i=0;i<10;i++)await nav.getByText("Next").click();
+  await expect(nav).toContainText("251–275");
+  await expect(page.locator("main tbody")).toContainText("TR275");
+  await page.getByRole("button",{name:/^My Research/i}).click();
+  await expect(page.getByText(/No notes yet/)).toBeVisible();
+  expect(await readNotes(page)).toEqual([note]);
+});
+test("changing the vocabulary invalidates the randomized minimal-pair baseline",async({page})=>{
+  await visit(page,"minpairs",/Minimal Pairs/);
+  await page.getByRole("button",{name:/Chance baseline/}).click();
+  await expect(page.getByText(/Chance baseline \(/).first()).toBeVisible({timeout:15000});
+  await page.locator("main select").filter({has:page.locator('option[value="5plus"]')}).first().selectOption("2");
+  await expect(page.getByText(/Chance baseline \(/)).toHaveCount(0);
+});
+test("unchecking object grouping retains all pairs beyond the first page in the CSV",async({page})=>{
+  await visit(page,"cooc",/Co-occurrence/i);
+  await page.getByLabel("Group catalogued faces by object").uncheck();
+  await page.locator('main input[type="number"]').first().fill("1");
+  const nav=page.getByRole("navigation",{name:"Word pair pages"});
+  await nav.getByText("Next").click();
+  await expect(nav).toContainText("51–");
+  const fullCount=Number((await nav.innerText()).match(/of (\d+)/)?.[1]);
+  const download=page.waitForEvent("download");
+  await page.getByRole("button",{name:/Export CSV/i}).first().click();
+  const rows=(await readFile(await (await download).path(),"utf-8")).trim().split(/\r?\n/);
+  expect(rows.length-1).toBe(fullCount);
+  expect(rows[1]).toContain("all eligible");
+});
+test("browser saves retry after a transient quota error without duplicating the note",async({page})=>{
+  await visit(page,"annot",/^Notes$/);
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(k==="linear-a-workbench:notes"){
+        Storage.prototype.setItem=original;
+        throw new DOMException("Test quota","QuotaExceededError");
+      }
+      return original.call(this,k,v);
+    };
+  });
+  await page.getByRole("button",{name:/New note/i}).first().click();
+  const retry=page.getByRole("button",{name:"Retry save"});
+  await expect(retry).toBeVisible();
+  expect(await readNotes(page)).toEqual([]);
+  await retry.click();
+  await expect(retry).not.toBeVisible();
+  expect(await readNotes(page)).toHaveLength(1);
 });

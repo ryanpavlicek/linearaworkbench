@@ -13,6 +13,9 @@ import type { Inscription, SignData } from "../lib/types";
 // leak into one another. (The store is a module-level zustand instance.)
 beforeEach(() => {
   localStorage.clear();
+  // The singleton also tracks the last research records read by this tab.
+  // Start each case with the same empty baseline as a fresh workspace.
+  useWorkbench.getState().rehydrateFromStorage();
   useWorkbench.setState({
     annotations: [],
     pins: [],
