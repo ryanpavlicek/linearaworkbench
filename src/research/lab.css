@@ -24,3 +24,13 @@
 .lab .lab-map svg {display:block;width:100%;max-width:880px;min-width:590px;fill:currentColor;font-size:13px}
 .lab .lab-map figcaption {font-size:13px;margin-top:8px}
 .lab .lab-map g[role=button]:is(:hover,:focus) rect {stroke-width:2;stroke-opacity:1}
+
+.lab :is(th,td) {overflow-wrap:normal;word-break:normal}
+.lab th {white-space:nowrap}
+.lab td {max-width:30ch;overflow-wrap:break-word}
+.lab .table-wrap {margin-block:10px}
+.lab .btn + small {display:inline-block;margin:6px}
+@media (max-width: 640px) {
+  .lab td {min-width:7ch}
+  .lab .table-wrap {overscroll-behavior-inline:contain}
+}

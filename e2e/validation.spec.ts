@@ -35,5 +35,11 @@ test("research protocols, sign queue and non-overlapping controls", async ({ pag
   await expect(page.getByText("0 / 597", { exact: true })).toBeVisible();
   await button("Run seven vocabulary tests").click();
   await expect(page.getByText(/eligible word types/)).toBeVisible();
+  for (const width of [320, 390, 640, 780]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(button("Open command palette")).toBeInViewport();
+    await expect(button("How to use")).toBeInViewport();
+  }
   expect(errors).toEqual([]);
 });

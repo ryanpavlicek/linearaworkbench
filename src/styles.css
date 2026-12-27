@@ -2542,3 +2542,36 @@ dialog.comparison-review::backdrop { background: rgb(0 0 0 / 60%); }
   flex-shrink: 0;
 }
 .storage-notice .toolbar { margin-top: .5rem; }
+
+/* Fit the research commands without forcing the entire document to scroll.
+   Visually clipped labels remain available to assistive technology. */
+@media (max-width: 900px) {
+  .topbar .actions { margin-left: auto; }
+  .topbar .actions > button[title="Open Annotations module"] { display: none; }
+  .topbar .actions > a { display: none; }
+  .topbar .cmd-trigger kbd { display: none; }
+}
+@media (max-width: 640px) {
+  .topbar { padding-inline: 8px; gap: 5px; }
+  .topbar .brand-lockup { min-width: 0; flex-shrink: 1; gap: 6px; padding: 0; }
+  .topbar .brand-lockup h1 { white-space: normal; font-size: 12px; }
+  .topbar .mobile-nav-toggle { flex-shrink: 0; }
+  .topbar .actions { gap: 3px; }
+  .topbar .topbar-divider { display: none; }
+  .topbar .actions :is(.cmd-trigger, .btn, .topbar-icon-btn) {
+    width: 36px; height: 36px; justify-content: center; padding: 0;
+  }
+  .topbar .actions button span {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+  }
+  .topbar .actions svg { width: 16px; height: 16px; }
+}
+@media (max-width: 420px) {
+  .topbar .brand-lockup h1 {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+  }
+  .topbar .brand-lockup::after { content: "Linear A"; font: 600 13px var(--serif); white-space: nowrap; }
+}
+@media (max-width: 345px) {
+  .topbar .brand-lockup::after { display: none; }
+}
