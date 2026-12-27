@@ -131,9 +131,7 @@ Linear A signs that are shape-shared with Linear B (the "AB" series in
 GORILA) take their Linear B phonetic values by scholarly convention. The
 default map is in [`src/data/phoneticMap.ts`](../src/data/phoneticMap.ts).
 
-A Linear A word like `KU-RO` is rendered phonetically as `kuro`. Sign
-labels prefixed with `*` (Linear A-only) have no phonetic value and pass
-through lowercased.
+A Linear A word like `KU-RO` is rendered phonetically as `kuro`. The transcript preserves unresolved sign labels. The comparator withholds forms with missing readings until a researcher assigns them. See the [Evidence Lab guide](EVIDENCE.md).
 
 The Sound Shift module lets you override any sign's phonetic value; the
 override propagates to all phonetic-distance comparisons through the
@@ -236,15 +234,13 @@ stacked and a background color encoding the operation.
 
 ## Co-occurrence statistics
 
-The Co-occurrence module ranks word pairs by one of four measures (PMI,
-G², Yates-corrected χ², raw joint count) and reports a χ²-based p-value
-with optional Bonferroni correction and on-demand Fisher's exact.
+Rank by PMI, G², Yates-corrected χ² or raw joint count. Probability estimates use two-sided Fisher tests. With V eligible word types, the Bonferroni family contains V × (V − 1) / 2 pairs including pairs with zero joint occurrences. Display filters do not shrink the family. Shared administrative contexts and scribal habits can still violate independence.
 
-For each inscription, treat its multi-sign words as a *set* (presence
-matters, not multiplicity). Let:
-- `N` = number of inscriptions containing any multi-sign word
-- `f(a)` = number of inscriptions containing word `a`
-- `f(a, b)` = number of inscriptions containing both `a` and `b`
+Count a multi-sign word once per unit, either a record or a physical group.
+
+- `N` counts units containing any multi-sign word
+- `f(a)` counts units containing word `a`
+- `f(a, b)` counts units containing both `a` and `b`
 - `p(a) = f(a) / N`, `p(b) = f(b) / N`, `p(a, b) = f(a, b) / N`
 
 ### Pointwise Mutual Information (PMI)
@@ -313,7 +309,7 @@ over-rejection at small expected counts:
 χ² = N · max(0, |a₁₁·a₂₂ - a₁₂·a₂₁| - N/2)² / (f(a) · f(b) · (N - f(a)) · (N - f(b)))
 ```
 
-p-value computed from the χ² distribution with 1 degree of freedom:
+The descriptive χ² approximation uses one degree of freedom.
 `P(X² ≥ x) = erfc(√(x/2))`. The `erf` is approximated via the
 Abramowitz & Stegun 7.1.26 polynomial (accuracy ~1.5 × 10⁻⁷).
 
@@ -340,14 +336,11 @@ For each k in `[max(0, f(a) + f(b) - N), min(f(a), f(b))]`. The
 hypergeometric coefficients are computed in log-space using a Lanczos
 approximation of the log-gamma function to avoid overflow at large N.
 
-Fisher's is the gold standard for individual 2×2 tables, especially
-when expected counts are small (≤ 5) where the χ² approximation
-breaks down. It is O(N) per pair, so the Co-occurrence module computes
-it only on demand (the `F` button per row).
+This calculation is used even for sparse tables where a large-sample approximation can be unreliable.
 
 ### Min-joint threshold
 
-The module's `min joint count` slider filters pairs with `f(a, b) < N`.
+The module's `min joint count` slider hides pairs with fewer joint observations than the selected threshold.
 Higher thresholds give more reliable estimates but fewer pairs.
 
 ### Wilson-score PMI confidence interval
@@ -1076,9 +1069,7 @@ or CSV format for ad-hoc comparison against any reference vocabulary.
 
 ## Known limitations
 
-- **No paleography.** The workbench uses Unicode-block glyphs, which are
-  idealized forms. Per-scribe sign variants and hand-tracing analysis are
-  not supported; use [SigLA](https://sigla.phis.me) for paleographic work.
+- **Sign imagery.** Unicode glyphs are idealized. The [Evidence Lab](EVIDENCE.md) provides manual image registration and experimental shape comparison. Consult [SigLA](https://sigla.phis.me) and primary editions for paleographic evidence.
 - **No lemmatization.** Linear A is undeciphered so true lemmas are
   unknown; the workbench approximates with consonant-skeleton families.
   This conflates true cognates with phonological collisions.
@@ -1091,12 +1082,7 @@ or CSV format for ad-hoc comparison against any reference vocabulary.
   sign count cannot be reconciled with their glyph stream don't contribute
   to the mapping (236 of 1,721 currently do), even though all are
   searchable and analyzable elsewhere in the workbench.
-- **Statistical significance** is reported via Yates-corrected χ² +
-  p-values, optional Bonferroni correction, on-demand Fisher's exact,
-  and a small-N warning glyph on pairs whose joint count ≤ 5 (where the
-  χ² normal approximation breaks down). Wilson-score 95% confidence
-  intervals on PMI are available via a toggle. Confidence intervals on
-  G² are not yet computed.
+- **Statistical significance** depends on the units, sample and search family. Co-occurrence uses two-sided Fisher tests with optional Bonferroni correction. Wilson intervals on PMI remain approximate.
 - **Numeral parsing is partial.** The Accounting & Metrology module parses
   decimal integers and the metrological fractions (including
   editorially-approximate `≈` readings, taken at the editor's value) and verifies

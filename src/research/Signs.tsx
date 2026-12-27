@@ -1,3 +1,4 @@
+import {rerank,recognition} from "./fusion";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {Inscription} from "../lib/types";
 import {useWorkbench} from "../store/workbench";
@@ -121,6 +122,11 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
   const labeled=proposals.filter(p=>p.features.length===72);
   const clusters=useMemo(()=>cluster(labeled.map(p=>p.features),4),[labeled]);
   const hands=new Map(rows.map(r=>[r.id,r.scribe]));
+  const [weight,setWeight]=useState(2);
+  const [prior,setPrior]=useState("");
+  const [ranked,setRanked]=useState<ReturnType<typeof rerank>>([]);
+  const [metric,setMetric]=useState<ReturnType<typeof recognition>|null>(null);
+  useEffect(()=>{setRanked([]);setMetric(null)},[index,image,rect,prior,weight,proposals]);
   const matches=labeled.map((p,i)=>({...p,cluster:clusters[i]+1,
     similarity:features.length?cosine(features,p.features):0,
     hand:hands.get(p.id)})).sort((a,b)=>b.similarity-a.similarity);
@@ -179,9 +185,27 @@ function Plate({focus,bundled,rows,proposals,save}:Props&{proposals:Proposal[];s
         })}>Save attributed reading</button>
       </>:<p>No transcribed positions in this record.</p>}
     </article></div>
+    <h3>Reading alternatives</h3>
+    <p>Rank the selected position using surrounding signs and registered crops on other objects. Leave alternatives blank for all observed signs, or provide candidate signs and relative priors. Weights are conditional on these choices. Increasing visual weight favors candidates with registered examples.</p>
+    <div className="lab-line">
+    <label>Sign and weight <input placeholder="KA 2, KU 1" value={prior} onChange={e=>setPrior(e.target.value)}/></label>
+    <label>Visual weight {weight}<input type="range" min="0" max="8" step=".5" value={weight} onChange={e=>setWeight(+e.target.value)}/></label>
+    <button disabled={!item} onClick={()=>{
+      const priors=new Map<string,number>();
+      if(prior.trim())for(const entry of prior.trim().split(",")){
+        const [x,n]=entry.trim().split(/\s+/);
+        if(!x||!(+n>0)||!Number.isFinite(+n)){fail("Supply positive weights for each alternative.");return}
+        priors.set(x,+n);
+      }
+      setRanked(rerank(focus,item.word,item.position-1,rows,bundled,proposals,features,priors,weight));
+    }}>Rank alternatives</button></div>
+    {ranked.length>0&&<Table headers={["Sign","Prior","Context","Visual","Other objects","Weight"]} rows={ranked.map(x=>[
+      x.label,x.prior,x.context?.toFixed(4)??"—",x.visual?.toFixed(3)??"—",x.witnesses,x.weight.toFixed(4)])}/>}
     <h3>Visual parallels</h3>
     <p>Compare gradient histograms from your marked crops. Up to four shape clusters are fitted from the current selection. An ink component may represent part of a sign or several joined strokes.</p>
     {features.length>0&&other&&<p>Nearest other object · {other.id} · {other.reading} · cosine {other.similarity.toFixed(3)}</p>}
+    <button disabled={labeled.length<2} onClick={()=>setMetric(recognition(labeled,bundled))}>Test crop recognition</button>
+    {metric&&<p>{metric.correct} correct of {metric.eligible} held-out crops. {metric.seen} have their sign represented on another object.</p>}
     <Table headers={["Record","Hand","Reading","Variant","Cluster","Cosine"]} rows={matches.map(p=>[p.id,p.hand||"Unknown",p.reading,p.variant,p.cluster,features.length?p.similarity.toFixed(3):"—"])}/>
   </>;
 }

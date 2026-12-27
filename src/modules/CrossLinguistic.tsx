@@ -1,3 +1,4 @@
+import {useJob} from "../research/useJob";
 import { missing } from "../research/units";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWorkbench, getAllLanguages } from "../store/workbench";
@@ -79,6 +80,7 @@ const OP_FG: Record<AlignOp, string> = {
 };
 
 export default function CrossLinguistic() {
+  const {submit,cancel,busy}=useJob();
   const hyp = useWorkbench((s) => s.hypothesis);
   const custom = useWorkbench((s) => s.customLanguages);
   const allLangs = useMemo(() => getAllLanguages(custom), [custom]);
@@ -234,6 +236,7 @@ export default function CrossLinguistic() {
   }, []);
 
   function single(override?: string) {
+    cancel();
     const upper = (override ?? word).toUpperCase().trim();
     if (!upper || missing(upper,hyp).length) { setMatches(null);setBulk(null);return; }
     const ph = wordToPhonetic(upper, hyp);
@@ -350,32 +353,12 @@ export default function CrossLinguistic() {
 
   function runBulk() {
     const langs = lang ? { [lang]: allLangs[lang] } : allLangs;
-    const top = words.slice(0, 50);
-    const out: { la: string; count: number; match: MatchResult }[] = [];
-    for (const { word: w, entry } of top) {
-      const ph = wordToPhonetic(w, hyp);
-      let best: MatchResult | null = null;
-      for (const [ln, entries] of Object.entries(langs)) {
-        if (!entries) continue;
-        for (const e of entries) {
-          const key = refKey(e);
-          const d = phoneticDistance(ph, key, weights, classes);
-          if (d <= th && (!best || d < best.dist))
-            best = {
-              word: e.w,
-              meaning: e.m,
-              domain: e.d,
-              lang: ln,
-              dist: d,
-              linearPhonetic: ph,
-              comparePhonetic: key,
-            };
-        }
-      }
-      if (best) out.push({ la: w, count: entry.count, match: best });
-    }
-    out.sort((a, b) => a.match.dist - b.match.dist);
-    setBulk(out);
+    submit({kind:"bulk",weights,classes,threshold:th,
+      words:corpusPhon.slice(0,50).map(w=>({la:w.word,count:w.count,ph:w.ph})),
+      refs:Object.entries(langs).flatMap(([lang,entries])=>(entries??[]).map(e=>({
+        lang,word:e.w,meaning:e.m,domain:e.d,comparePhonetic:refKey(e)
+      })))
+    },setBulk);
     setMatches(null);
   }
 
@@ -383,6 +366,7 @@ export default function CrossLinguistic() {
   // or phonetic scheme change, so the controls feel dynamic. (The matrix view
   // is already a memo keyed on the same inputs.)
   useEffect(() => {
+    cancel();setReverseRows(null);
     if (matches) single();
     else if (bulk) runBulk();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -512,8 +496,8 @@ export default function CrossLinguistic() {
             <button className="btn" onClick={() => single()}>
               Compare
             </button>
-            <button className="btn btn-secondary" onClick={runBulk}>
-              Bulk (top 50)
+            <button className="btn btn-secondary" onClick={busy?cancel:runBulk}>
+              {busy?"Cancel bulk":"Bulk (top 50)"}
             </button>
           </>
         )}

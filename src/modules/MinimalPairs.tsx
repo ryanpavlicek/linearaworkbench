@@ -1,7 +1,7 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, useEffect } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import { useScopedMultiWords } from "../store/scope";
-import { mulberry32 } from "../lib/lexstats";
+import {useJob} from "../research/useJob";
 import { lookupPhonetic } from "../lib/signKeys";
 import { WordToken } from "../components/WordToken";
 import { SaveFindingButton } from "../components/SaveFindingButton";
@@ -215,49 +215,10 @@ export default function MinimalPairs() {
   // frequencies, count minimal pairs each time. If the real corpus has far
   // more pairs than the randomized ones, the alternations are structure,
   // not an artifact of a small sign inventory.
+  const {submit,busy,cancel}=useJob();
+  useEffect(()=>{cancel();setBaseline(null)},[lenWords,cancel]);
   function computeBaseline() {
-    const real = lenWords.map((w) => w.word.split("-"));
-    // Position-specific sign pools (index capped at 7 so long words share
-    // a tail pool rather than each position being nearly unique).
-    const pools = new Map<number, string[]>();
-    for (const signs of real) {
-      signs.forEach((s, i) => {
-        const k = Math.min(i, 7);
-        let arr = pools.get(k);
-        if (!arr) {
-          arr = [];
-          pools.set(k, arr);
-        }
-        arr.push(s);
-      });
-    }
-    const reps = 20;
-    // Seeded like every other baseline in the workbench, so the envelope a
-    // researcher cites is reproducible on reload.
-    const rand = mulberry32(1);
-    const counts: number[] = [];
-    for (let r = 0; r < reps; r++) {
-      const fake = new Set<string>();
-      for (const signs of real) {
-        const w = signs
-          .map((_, i) => {
-            const pool = pools.get(Math.min(i, 7))!;
-            return pool[Math.floor(rand() * pool.length)];
-          })
-          .join("-");
-        fake.add(w);
-      }
-      counts.push(
-        findMinimalPairs([...fake].map((word) => ({ word }))).pairs.length,
-      );
-    }
-    counts.sort((a, b) => a - b);
-    setBaseline({
-      mean: counts.reduce((s, c) => s + c, 0) / reps,
-      min: counts[0],
-      max: counts[counts.length - 1],
-      reps,
-    });
+    submit({kind:"minimal",words:lenWords.map(x=>x.word)},setBaseline);
   }
 
   const sorted = sortRows(filtered, {
@@ -388,10 +349,10 @@ export default function MinimalPairs() {
           ) : (
             <button
               className="btn btn-outline btn-sm"
-              onClick={computeBaseline}
+              onClick={busy?cancel:computeBaseline}
               style={{ margin: "auto" }}
             >
-              Chance baseline?
+              {busy?"Cancel":"Chance baseline?"}
             </button>
           )}
         </div>

@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildCorpusExport } from "./src/lib/corpusExport";
-import type { Inscription, SignData, WordEntry } from "./src/lib/types";
+import {buildIndex} from "./src/lib/corpusIndex";
+import type { Inscription, SignData } from "./src/lib/types";
 
 // `BASE_URL` env var is set by the GitHub Pages deploy workflow to
 // "/<repo-name>/" so that asset paths resolve under the project URL.
@@ -29,21 +30,7 @@ function staticApiPlugin(): Plugin {
       const signs: SignData[] = JSON.parse(
         readFileSync(pub("signs.json"), "utf8"),
       );
-      // Minimal word index — the same accumulation the store performs, for
-      // the export's word-frequency block.
-      const wordIndex = new Map<string, WordEntry>();
-      for (const ins of inscriptions) {
-        for (const w of ins.words) {
-          let e = wordIndex.get(w);
-          if (!e) {
-            e = { count: 0, inscriptionIds: [], sites: new Set() };
-            wordIndex.set(w, e);
-          }
-          e.count++;
-          if (!e.inscriptionIds.includes(ins.id)) e.inscriptionIds.push(ins.id);
-          if (ins.site) e.sites.add(ins.site);
-        }
-      }
+      const {wordIndex}=buildIndex(inscriptions,signs);
       const full = buildCorpusExport(inscriptions, signs, wordIndex, {
         scope: {
           site: null,
