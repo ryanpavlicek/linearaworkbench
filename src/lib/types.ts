@@ -183,6 +183,7 @@ export interface CorpusScope {
 
 export type ModuleId =
   | "home"
+  | "evidence"
   | "search"
   | "browse"
   | "freq"

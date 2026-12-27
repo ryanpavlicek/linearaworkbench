@@ -1,6 +1,6 @@
 import { missing } from "../research/units";
 import { useMemo, useState } from "react";
-import { PHONETIC_MAP } from "../data/phoneticMap";
+import { getActivePhoneticMap } from "../lib/signKeys";
 import { languageLabel } from "../data/languages";
 import { useWorkbench, getAllLanguages } from "../store/workbench";
 import { useMultiWords, csvEscape, downloadFile } from "../lib/helpers";
@@ -40,7 +40,7 @@ export default function SoundShift() {
     setName("");
   }
 
-  const signs = useMemo(() => Object.keys(PHONETIC_MAP).sort(), []);
+  const PHONETIC_MAP = getActivePhoneticMap();
   const modified = Object.keys(hyp).length;
   const modifiedSigns = Object.keys(hyp);
 
@@ -62,6 +62,9 @@ export default function SoundShift() {
     }
     return m;
   }, [words]);
+
+  const signs = [...new Set([...Object.keys(PHONETIC_MAP),...signContext.keys()])]
+    .filter(s=>s && /^[\p{L}\p{N}]+$/u.test(s)&&!["constructor","prototype"].includes(s)).sort();
 
   // Optional collection-based evaluation set: test the hypothesis against
   // YOUR word list (a collection) instead of the auto-selected words —
@@ -398,7 +401,7 @@ export default function SoundShift() {
       <div className="hyp-grid">
         {signs.map((s) => {
           const isMod = hyp[s] !== undefined;
-          const cur = hyp[s] ?? PHONETIC_MAP[s] ?? "?";
+          const cur = hyp[s] ?? PHONETIC_MAP[s] ?? "";
           const ctx = signContext.get(s);
           return (
             <div
@@ -421,10 +424,10 @@ export default function SoundShift() {
               </label>
               <input
                 className="input"
-                value={cur}
+                value={cur} placeholder="?" aria-label={"Proposed reading for "+s}
                 onChange={(e) => {
                   const v = e.target.value;
-                  if (v === PHONETIC_MAP[s]) clearOverride(s);
+                  if (v === PHONETIC_MAP[s] || (!v && !(s in PHONETIC_MAP))) clearOverride(s);
                   else setOverride(s, v);
                 }}
               />

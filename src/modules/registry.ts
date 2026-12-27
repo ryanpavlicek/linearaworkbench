@@ -23,6 +23,12 @@ export const MODULE_GROUPS: { group: string; items: ModuleDef[] }[] = [
     group: "Research",
     items: [
       {
+        id: "evidence",
+        name: "Evidence Lab",
+        group: "Research",
+        keywords: "experimental decipherment controls Kober signs paleography archaeology model vision PTM segmentation inference accounting probability benchmark",
+      },
+      {
         id: "annot",
         name: "My Research",
         group: "Research",
@@ -276,6 +282,7 @@ const SignsTabs = lazy(() => import("./SignsTabs"));
 const SoundShiftTabs = lazy(() => import("./SoundShiftTabs"));
 
 export const MODULE_COMPONENTS: Record<ModuleId, ComponentType> = {
+  evidence: lazy(() => import("../research/Lab")),
   home: lazy(() => import("./Home")),
   search: lazy(() => import("./CorpusSearch")),
   browse: CorpusExplorerTabs,
