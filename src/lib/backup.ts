@@ -8,7 +8,7 @@
 // Format is intentionally simple JSON so it can be inspected, hand-edited,
 // or migrated by anything that reads JSON.
 
-import {LEGACY_EDITION,PUBLISHED_EDITION,storagePrefix} from "./workspace";
+import {PRIOR_EDITION,LEGACY_EDITION,PUBLISHED_EDITION,storagePrefix} from "./workspace";
 import { PREFIX,currentEdition,checkpoint,oldCustomPrefix,previousEdition,whenCommitted,restoreChanges } from "./persistence";
 
 const BACKUP_VERSION = 1;
@@ -68,7 +68,7 @@ export function isRelatedLegacy(file:BackupFile){
   const prior=oldCustomPrefix()?.slice("linear-a-workbench-".length,-1);
   const ids=markers(file);
   return typeof ids[0]==="string" && ids[0].length>0 && ids.every(value=>value===ids[0]) &&
-    (currentEdition()==="bundled"?ids[0]===LEGACY_EDITION:ids[0]===prior||ids[0]===previousEdition());
+    (currentEdition()==="bundled"?ids[0]===LEGACY_EDITION||ids[0]===PRIOR_EDITION:ids[0]===prior||ids[0]===previousEdition());
 }
 
 function fromStorage(prefix:string,edition:string): BackupFile {

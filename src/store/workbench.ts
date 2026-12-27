@@ -937,7 +937,7 @@ export const useWorkbench = create<State>((set, get) => ({
     const id = genId();
     const entry: Finding = {
       ...finding,
-      study:{...studyContext(get(),finding.module,finding.payload),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/3.0.2",
+      study:{...studyContext(get(),finding.module,finding.payload),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/"+WORKBENCH_VERSION,
         output:outputDigest(finding)},
       id,
       createdAt: new Date().toISOString(),

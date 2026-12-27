@@ -66,12 +66,18 @@ function Evidence({rows,focus,bundled}:Selection){
     <p>Known faces share an object identifier. Independent records are retained when joins remain uncertain. This count is provisional.</p>
     {bundled?<><h3>Catalogue reconciliation</h3>
       <p><a href={catalogue.catalogue}>SigLA tablet index</a> · <a href={catalogue.publication}>GORILA supplement</a> · reviewed {catalogue.reviewed}</p>
-      <p>{catalogue.tabletMatches.length} direct identifier matches across the edition. {review.length} support corrections in scope. ZA17 awaits verification.</p>
+      <p>{catalogue.tabletMatches.length} direct identifier matches across the edition. {review.length} support corrections in scope. ZA17 is a tablet per GORILA III, p. 188. Its provenance is uncertain.</p>
       <details><summary>Review {catalogue.needsReview.length} unmatched catalogue identifiers</summary>
-        <p>Some refer to alternate sigla or faces. Consult the edition before counting additional documents.</p>
-        <Table headers={["SigLA","Possible local alias"]} rows={catalogue.needsReview.map(s=>[
-          <a href={"https://sigla.phis.me/document/"+encodeURIComponent(s)+"/"}>{s}</a>,
-          Object.entries(catalogue.candidateAliases).find(([,value])=>s===value)?.[0]||"Unresolved"])}/>
+        <p>Candidate aliases do not create object links. The Thera series still requires plate identification.</p>
+        <Table headers={["SigLA","Local record","Review","Basis"]} rows={catalogue.reconciliation.map(r=>[
+          <a href={"https://sigla.phis.me/document/"+encodeURIComponent(r.sigla)+"/"}>{r.sigla}</a>,
+          r.local||"—",r.status,r.reason])}/>
+      </details>
+      <details><summary>Editorial record for the bundled edition</summary>
+        <Table headers={["Record","Source","Reviewed","Evidence"]} rows={[
+          ...[...catalogue.numerals,...catalogue.supportReviews].map(r=>[r.id,r.before,r.after,r.source]),
+          ...catalogue.movedLines.map(r=>[r.origin,r.line,"Moved to "+r.destination,r.source]),
+          ...Object.entries(catalogue.retained).map(([id,reason])=>[id,"—","Retained",reason])]}/>
       </details>
       <details><summary>Reviewed changes in this selection</summary>
         <Table headers={["Record","Source label","Reviewed support","Catalogue"]} rows={review.map(r=>[
