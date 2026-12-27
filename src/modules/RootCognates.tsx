@@ -1,3 +1,4 @@
+import { missing } from "../research/units";
 import { useMemo, useState } from "react";
 import { csvEscape, downloadFile } from "../lib/helpers";
 import { useScopedMultiWords } from "../store/scope";
@@ -74,6 +75,7 @@ export default function RootCognates() {
     >();
     for (const { word, entry } of words) {
       if (word.split("-").length < 2) continue;
+      if (missing(word,hyp).length) continue;
       const r = extractRoot(word, hyp);
       if (r.length < 2) continue;
       let f = map.get(r);

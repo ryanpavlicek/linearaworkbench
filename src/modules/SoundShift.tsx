@@ -1,3 +1,4 @@
+import { missing } from "../research/units";
 import { useMemo, useState } from "react";
 import { PHONETIC_MAP } from "../data/phoneticMap";
 import { languageLabel } from "../data/languages";
@@ -128,7 +129,7 @@ export default function SoundShift() {
       }
       return best;
     };
-    return top.map(({ word }) => {
+    return top.filter(({word})=>!missing(word).length&&!missing(word,hyp).length).map(({ word }) => {
       const std = wordToPhonetic(word, {});
       const mod = wordToPhonetic(word, hyp);
       const bs = bestOf(std);

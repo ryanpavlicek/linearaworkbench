@@ -1,3 +1,4 @@
+import { missing } from "../research/units";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWorkbench, getAllLanguages } from "../store/workbench";
 import { useScopedMultiWords } from "../lib/helpers";
@@ -83,7 +84,8 @@ export default function CrossLinguistic() {
   const allLangs = useMemo(() => getAllLanguages(custom), [custom]);
   // Scoped: the Bulk view ranks the top corpus words, and "top words" must
   // honor the global Scope like every other analysis surface.
-  const words = useScopedMultiWords();
+  const allForms = useScopedMultiWords();
+  const words = useMemo(()=>allForms.filter(w=>!missing(w.word,hyp).length),[allForms,hyp]);
   const upsertAnnotation = useWorkbench((s) => s.upsertAnnotation);
   const toast = useWorkbench((s) => s.toast_show);
 
@@ -232,7 +234,7 @@ export default function CrossLinguistic() {
 
   function single(override?: string) {
     const upper = (override ?? word).toUpperCase().trim();
-    if (!upper) return;
+    if (!upper || missing(upper,hyp).length) { setMatches(null);setBulk(null);return; }
     const ph = wordToPhonetic(upper, hyp);
     const rows: MatchResult[] = [];
     const langs = lang ? { [lang]: allLangs[lang] } : allLangs;
@@ -262,7 +264,7 @@ export default function CrossLinguistic() {
   const matrixRows = useMemo(() => {
     if (view !== "matrix") return null;
     const w = word.toUpperCase().trim();
-    if (!w) return [];
+    if (!w || missing(w,hyp).length) return [];
     const ph = wordToPhonetic(w, hyp);
     const rows: {
       lang: string;
@@ -383,38 +385,48 @@ export default function CrossLinguistic() {
     if (matches) single();
     else if (bulk) runBulk();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weights, th, scheme]);
+  }, [weights, th, scheme, lang, words, hyp, allLangs]);
 
-  // Confidence scales with phonetic closeness of the match.
-  function confFromDist(d: number): Confidence {
-    return d < 0.3 ? "high" : d < 0.5 ? "medium" : "low";
-  }
-  // One-click: record a comparison match as the proposed-meaning annotation on
-  // the Linear A word, citing the source language/word/score. Flows into the
-  // Annotations list and Research Report like any other hypothesis.
+  const [review,setReview] = useState<{la:string; citation:string; meaning:string}|null>(null);
+  const [confidence,setConfidence] = useState<Confidence|"">("");
+  const unresolved = missing(word.toUpperCase().trim(),hyp);
   function saveMatch(
     la: string,
     m: { word: string; meaning: string; lang: string; dist: number },
   ) {
     const laU = la.toUpperCase().trim();
     if (!laU || !m.meaning) return;
-    upsertAnnotation(
-      { kind: "word", value: laU },
-      {
-        proposedMeaning: m.meaning,
-        confidence: confFromDist(m.dist),
-        notes: `cf. ${languageLabel(m.lang)} "${m.word}" — ${m.meaning} (phonetic match ${(
-          (1 - m.dist) *
-          100
-        ).toFixed(0)}%)`,
-      },
-    );
-    toast(`Saved “${m.meaning}” as a hypothesis for ${laU}`);
+    setConfidence("");
+    setReview({la:laU,meaning:m.meaning,citation:languageLabel(m.lang)+" • "+m.word+" • "+m.meaning+
+      " • distance "+m.dist.toFixed(3)+" • "+provenance});
+  }
+  function confirm() {
+    if(!confidence || !review) return;
+    const {la,meaning,citation}=review;
+    const old=useWorkbench.getState().annotations.find(a=>a.target.kind==="word"&&a.target.value===la);
+    upsertAnnotation({kind:"word",value:la},{
+      proposedMeaning: old?.proposedMeaning || meaning,
+      confidence:old?.proposedMeaning ? old.confidence : confidence,
+      notes:[old?.notes, citation+" • reviewer confidence "+confidence].filter(Boolean).join("\n"),
+    });
+    toast("Saved reviewed comparison for "+la);
+    setReview(null);
   }
 
   return (
     <div className="panel">
       <h2>Cross-Linguistic Comparator</h2>
+      <p className="dim">{words.length} fully mapped forms in scope · {allForms.length-words.length} withheld.
+        A distance is a spelling similarity. Use the Evidence Lab to compare against shuffled readings.</p>
+      {word.trim() && unresolved.length>0 && <p role="status">Reading needed for {unresolved.join(", ")}. Set an explicit value in Sound Shift to enable scoring.</p>}
+      {review && <div className="callout" role="dialog" aria-label="Review comparison">
+        <h4>Review {review.la}</h4><p>{review.citation}</p>
+        <p>Existing meanings and confidence are retained. This comparison will be added to your notes.</p>
+        <label>Confidence <select value={confidence} onChange={e=>setConfidence(e.target.value as Confidence)}>
+        <option value="">Choose…</option>{["low","medium","high"].map(v=><option key={v}>{v}</option>)}</select></label>
+        <button className="btn" disabled={!confidence} onClick={confirm}>Save reviewed comparison</button>
+        <button className="btn" onClick={()=>setReview(null)}>Cancel</button>
+      </div>}
       <div className="callout">
         <h4>Phonetic distance matcher</h4>
         <p>
@@ -474,7 +486,7 @@ export default function CrossLinguistic() {
       <div className="toolbar">
         <WordAutocomplete
           value={word}
-          onChange={setWord}
+          onChange={v=>{setWord(v);setMatches(null);}}
           onSelect={(w) => {
             setWord(w);
             if (view === "ranked") single(w);
@@ -983,7 +995,7 @@ export default function CrossLinguistic() {
 
       {bulk && (
         <>
-          <div style={{ margin: "8px 0" }}>{bulk.length} matches from top 50 words</div>
+          <div style={{ margin: "8px 0" }}>{bulk.length} matches from up to 50 fully mapped forms</div>
           <div className="table-wrap">
             <table>
               <thead>

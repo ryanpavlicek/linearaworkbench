@@ -160,22 +160,17 @@ export function phoneticDistance(
   w: PhoneticWeights = DEFAULT_WEIGHTS,
   cl: PhoneticClasses = DEFAULT_PHONETIC_CLASSES,
 ): number {
-  const m = Array.from({ length: a.length + 1 }, () =>
-    new Array(b.length + 1).fill(0),
-  );
-  for (let i = 0; i <= a.length; i++) m[i][0] = i * w.indel;
-  for (let j = 0; j <= b.length; j++) m[0][j] = j * w.indel;
-
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      m[i][j] = Math.min(
-        m[i - 1][j] + w.indel,
-        m[i][j - 1] + w.indel,
-        m[i - 1][j - 1] + subCost(a[i - 1], b[j - 1], w, cl),
-      );
+  const row = new Float64Array(b.length+1);
+  for (let j=1;j<=b.length;j++) row[j]=j*w.indel;
+  for(let i=1;i<=a.length;i++){
+    let prev=row[0]; row[0]=i*w.indel;
+    for(let j=1;j<=b.length;j++){
+      const old=row[j];
+      row[j]=Math.min(old+w.indel,row[j-1]+w.indel,prev+subCost(a[i-1],b[j-1],w,cl));
+      prev=old;
     }
   }
-  return m[a.length][b.length] / Math.max(a.length, b.length, 1);
+  return row[b.length]/Math.max(a.length,b.length,1);
 }
 
 // Consonant skeleton — drop vowels, lowercase. Used for root-cognate grouping.
