@@ -18,6 +18,7 @@ import {
   buildCorpusExport,
   SCHEMA_VERSION,
 } from "../lib/corpusExport";
+import { currentEdition } from "../lib/persistence";
 import { FolderSyncCard } from "../components/FolderSyncCard";
 import { VaultExportCard } from "../components/VaultExportCard";
 
@@ -592,7 +593,7 @@ export default function DataExport() {
         </div>
       </div>
 
-      <FolderSyncCard onLoadBackup={setPending} />
+      <FolderSyncCard key={currentEdition()} onLoadBackup={setPending} />
 
       <VaultExportCard />
 

@@ -4,6 +4,13 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 3.0.1 — 2026-12-27
+
+- Protect research edits, restores, folder backups and imported reading maps across editions. See [workspace recovery](docs/WORKSPACES.md).
+- Reopen saved results with their recorded settings. Page through all query results and use the displayed sort for exports and saved excerpts.
+- Distinguish unchecked accounts in the API and make the exploratory co-occurrence family explicit. Keep the full family and grouped objects as defaults.
+- Restore the browser regression suite, performance checks and Python interchange checks alongside the Evidence Lab checks.
+
 ## 3.0.0 — 2026-12-27
 
 - Introduce the [Evidence Lab](docs/EVIDENCE.md) with physical groups, a reading register, held-out language and morphology controls, image analysis and blind ledger studies.

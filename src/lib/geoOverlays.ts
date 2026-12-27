@@ -42,6 +42,7 @@ export function overlayMatches(
   ins: Inscription,
   mode: OverlayMode,
   value: string,
+  scriptId: import("../data/scripts").ScriptId = "lineara",
 ): boolean {
   switch (mode) {
     case "word":
@@ -59,7 +60,7 @@ export function overlayMatches(
     case "period":
       return ins.context === value;
     case "category":
-      return heuristicCategory(ins) === value;
+      return heuristicCategory(ins, scriptId) === value;
   }
 }
 
@@ -69,12 +70,13 @@ export function overlaySiteCounts(
   inscriptions: Inscription[],
   mode: OverlayMode,
   value: string,
+  scriptId: import("../data/scripts").ScriptId = "lineara",
 ): Map<string, number> | null {
   if (!value.trim()) return null;
   const m = new Map<string, number>();
   for (const ins of inscriptions) {
     if (!ins.site) continue;
-    if (overlayMatches(ins, mode, value))
+    if (overlayMatches(ins, mode, value, scriptId))
       m.set(ins.site, (m.get(ins.site) ?? 0) + 1);
   }
   return m;
@@ -91,6 +93,7 @@ export interface OverlayOption {
 export function overlayOptions(
   inscriptions: Inscription[],
   mode: OverlayMode,
+  scriptId: import("../data/scripts").ScriptId = "lineara",
 ): OverlayOption[] {
   if (mode === "word") return [];
   const counts = new Map<string, number>();
@@ -109,7 +112,7 @@ export function overlayOptions(
     } else if (mode === "period") {
       if (ins.context) counts.set(ins.context, (counts.get(ins.context) ?? 0) + 1);
     } else {
-      const c = heuristicCategory(ins);
+      const c = heuristicCategory(ins, scriptId);
       counts.set(c, (counts.get(c) ?? 0) + 1);
     }
   }

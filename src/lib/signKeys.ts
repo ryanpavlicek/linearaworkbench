@@ -15,7 +15,7 @@ export function setActivePhoneticMap(
   opts?: { caseInsensitive?: boolean },
 ): void {
   activeBasePhoneticMap =
-    map && Object.keys(map).length > 0 ? { ...map } : PHONETIC_MAP;
+    map ? { ...map } : {};
   activeCaseInsensitive = opts?.caseInsensitive ?? false;
 }
 

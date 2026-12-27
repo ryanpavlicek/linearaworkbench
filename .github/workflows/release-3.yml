@@ -1,4 +1,4 @@
-name: Publish verified Workbench 3.0.0
+name: Publish verified Workbench 3.0.1
 on:
   workflow_run:
     workflows: [CI]
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      TAG: workbench-app-v3.0.0
+      TAG: workbench-app-v3.0.1
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,13 +33,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         id: check
         run: |
-          [[ "$(node -p "require('./package.json').version")" == "3.0.0" ]] || exit 0
-          if gh release view v3.0.0 >/dev/null 2>&1; then exit 0; fi
+          [[ "$(node -p "require('./package.json').version")" == "3.0.1" ]] || exit 0
+          if gh release view v3.0.1 >/dev/null 2>&1; then exit 0; fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Application asset already exists. Check its target before resuming."
             exit 1
           fi
-          test -s docs/RELEASE-3.md
+          test -s docs/RELEASE-3.0.1.md
           echo "publish=yes" >> "$GITHUB_OUTPUT"
       - if: steps.check.outputs.publish == 'yes'
         run: npm ci && npm run build
@@ -51,6 +51,10 @@ jobs:
               --exclude='./upstream/images' \
               --exclude='./upstream/papers' \
               -cf - -C dist . | gzip -n > workbench-app.tar.gz
+          tar -tzf workbench-app.tar.gz > app-files.txt
+          for item in ./index.html ./sw.js ./controls/linearb.json ./controls/cypriot.json ./corpus/manifest.json ./api/v1/corpus.json; do
+            grep -Fxq "$item" app-files.txt
+          done
           ls -lh workbench-app.tar.gz
           sha256sum workbench-app.tar.gz | tee sha256.txt
           {
@@ -66,8 +70,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" workbench-app.tar.gz sha256.txt --target "$GITHUB_SHA" \
-            --latest=false --title "Workbench app build 3.0.0" \
+            --latest=false --title "Workbench app build 3.0.1" \
             --notes "Relative-path app for PyAegean. Image and paper mirrors excluded."
-          gh release create v3.0.0 --target "$GITHUB_SHA" --latest \
-            --title "v3.0.0 — Linear A evidence and hypothesis testing" \
-            --notes-file docs/RELEASE-3.md
+          gh release create v3.0.1 --target "$GITHUB_SHA" --latest \
+            --title "v3.0.1 — Research recovery and reproducible results" \
+            --notes-file docs/RELEASE-3.0.1.md

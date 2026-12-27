@@ -83,6 +83,7 @@ const LAND_PATH = AEGEAN_LAND.map(
 export default function FindspotMap() {
   const scoped = useScopedCorpus();
   const inscriptions = scoped.inscriptions;
+  const scriptId = useWorkbench((s) => s.scriptId);
   const wordIndex = scoped.wordIndex;
   const setActive = useWorkbench((s) => s.setActiveModule);
   // Deep link: other modules can open the map with an overlay preset via
@@ -131,12 +132,12 @@ export default function FindspotMap() {
   const overlayValueNorm =
     overlayMode === "word" ? overlayValue.toUpperCase().trim() : overlayValue;
   const overlayCounts = useMemo(
-    () => overlaySiteCounts(inscriptions, overlayMode, overlayValueNorm),
-    [inscriptions, overlayMode, overlayValueNorm],
+    () => overlaySiteCounts(inscriptions, overlayMode, overlayValueNorm, scriptId),
+    [inscriptions, overlayMode, overlayValueNorm, scriptId],
   );
   const overlayChoices = useMemo(
-    () => overlayOptions(inscriptions, overlayMode),
-    [inscriptions, overlayMode],
+    () => overlayOptions(inscriptions, overlayMode, scriptId),
+    [inscriptions, overlayMode, scriptId],
   );
   const maxOverlay = overlayCounts
     ? Math.max(1, ...overlayCounts.values())

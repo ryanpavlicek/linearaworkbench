@@ -38,6 +38,7 @@ import {
   type CorpusProvenance,
 } from "../lib/corpusProvenance";
 import {
+  getActivePhoneticMap,
   resetActivePhoneticMap,
   setActivePhoneticMap,
 } from "../lib/signKeys";
@@ -453,7 +454,12 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
-      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
+      const changed = selectEdition([
+        scriptId, corpusProvenance.datasetId ?? corpusProvenance.datasetName,
+        corpusProvenance.edition, normalized.inscriptions,
+        finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
+        Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
+      ]);
       set({
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
@@ -506,7 +512,12 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
-      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
+      const changed = selectEdition([
+        scriptId, corpusProvenance.datasetId ?? corpusProvenance.datasetName,
+        corpusProvenance.edition, normalized.inscriptions,
+        finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
+        Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
+      ]);
       return {
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),

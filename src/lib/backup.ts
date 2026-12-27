@@ -28,6 +28,7 @@ export const RESEARCH_IGNORED_KEYS: ReadonlySet<string> = new Set([
 
 export interface BackupFile {
   edition?: string;
+  workspaceId?: string;
   kind: typeof BACKUP_KIND;
   version: number;
   exportedAt: string; // ISO timestamp
@@ -62,6 +63,7 @@ export function buildBackup(): BackupFile {
   return {
     kind: BACKUP_KIND,
     edition: currentEdition(),
+    workspaceId: currentEdition(),
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     app: { name: "Linear A Research Workbench" },
@@ -220,7 +222,8 @@ export function applyBackup(
     };
   }
 
-  if((file.edition??"bundled")!==currentEdition()){
+  const markers = [file.edition, file.workspaceId, file.data["workspace-id"]].filter(id => id !== undefined);
+  if (markers.length ? markers.some(id => id !== currentEdition()) : currentEdition() !== "bundled") {
     return {ok:false,applied:0,skipped:0,cleared:0,error:"Backup belongs to a different corpus edition. Open its source workspace before restoring."};
   }
   // Stage and validate every entry BEFORE touching localStorage.

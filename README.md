@@ -1,6 +1,6 @@
 # Linear A Research Workbench
 
-**Version 3.0.0** · [Evidence Lab guide](docs/EVIDENCE.md) · [Migration and release notes](docs/RELEASE-3.md)
+**Version 3.0.1** · [Evidence Lab guide](docs/EVIDENCE.md) · [Workspace recovery](docs/WORKSPACES.md) · [Release notes](docs/RELEASE-3.0.1.md)
 
 Start with **Research → Evidence Lab** for physical-object concordances, held-out predictions, blind arithmetic, experimental sign imagery and comparative controls. Download a backup before upgrading. Evidence from the different studies must be interpreted in its archaeological context.
 

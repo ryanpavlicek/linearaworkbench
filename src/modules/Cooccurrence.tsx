@@ -1,3 +1,4 @@
+import {useResultPage} from "../components/useResultPage";
 import { stratified, units } from "../research/units";
 import { useMemo, useState } from "react";
 import { useWorkbench } from "../store/workbench";
@@ -82,7 +83,7 @@ function sigClass(p: number, corrected: number | null): string {
 // the p looks impressive.
 const LOW_N = 5;
 const LOW_N_NOTE =
-  "Small-N pair: joint count ≤ 5. χ² / G² are unreliable at this sample size — use the F button for Fisher's exact, and treat the apparent significance with caution.";
+  "Sparse pair with at most five joint observations. The table uses Fisher’s exact test. Inspect the contributing sites and periods.";
 
 export default function Cooccurrence() {
   const records = useScopedCorpus().inscriptions;
@@ -106,9 +107,12 @@ export default function Cooccurrence() {
     bonferroni: boolean;
     sigOnly: boolean;
     grouped: boolean;
+    observedOnly: boolean;
+    showCI: boolean;
+    collocatesOnly: boolean;
   }>;
   const [grouped, setGrouped] = useState(bundled && rp.grouped !== false);
-  const [page, setPage] = useState(0);
+  const [observedOnly,setObservedOnly]=useState(rp.observedOnly===true);
   const inscriptions = useMemo(()=>grouped && bundled ? units(records,true) : records,[grouped,bundled,records]);
   const [q, setQ] = useState(
     (typeof rp.q === "string" ? rp.q : undefined) ??
@@ -133,11 +137,11 @@ export default function Cooccurrence() {
     typeof rp.sigOnly === "boolean" ? rp.sigOnly : false,
   );
   const [fisherFor, setFisherFor] = useState<string | null>(null);
-  const [showCI, setShowCI] = useState(false);
+  const [showCI, setShowCI] = useState(rp.showCI===true);
   // A "collocates" pivot (e.g. KWIC's "Collocates →") lands in exact
   // collocates-of mode rather than substring filtering.
   const [collocatesOnly, setCollocatesOnly] = useState(
-    initialIntent?.tab === "collocates" && !!initialIntent?.focus,
+    rp.collocatesOnly===true || (initialIntent?.tab === "collocates" && !!initialIntent?.focus),
   );
 
   const { pairs, total } = useMemo(
@@ -146,10 +150,11 @@ export default function Cooccurrence() {
   );
 
   // Bonferroni-corrected p uses N tests = number of pairs being tested.
-  const family = useMemo(()=>{
+  const eligibleFamily = useMemo(()=>{
     const n=new Set(inscriptions.flatMap(r=>r.words.filter(w=>w.includes("-")))).size;
     return n*(n-1)/2;
   },[inscriptions]);
+  const family = observedOnly ? pairs.length : eligibleFamily;
   const correctionN = bonferroni ? family : null;
   const current = fisherFor && pairs.find(p=>p.a+"|"+p.b===fisherFor);
 
@@ -192,8 +197,8 @@ export default function Cooccurrence() {
     return filtered;
   }, [pairs, metric, minJoint, sigOnly, correctionN, q, collocatesOnly]);
 
-  const lastPage = Math.max(0, Math.ceil(visible.length/100)-1);
-  const offset = Math.min(lastPage,page)*100;
+  const resultsPage = useResultPage(visible,50,"Word pair pages");
+  const offset = resultsPage.start;
   const fisherValue = useMemo(() => {
     if (!fisherFor) return null;
     const pair = pairs.find((p) => `${p.a}|${p.b}` === fisherFor);
@@ -224,7 +229,7 @@ export default function Cooccurrence() {
   const findingSummary =
     `Word pairs by ${metricLabel} (min joint ${minJoint}` +
     `${sigOnly ? ", significant only" : ""}${bonferroni ? ", Bonferroni" : ""}). ` +
-    `${visible.length} pairs by ${grouped && bundled ? "object" : "record"} across ${family} possible pairs.\nTop: ` +
+    `${visible.length} pairs by ${grouped && bundled ? "object" : "record"} across ${family} ${observedOnly ? 'observed pairs (exploratory)' : 'eligible pairs'}.\nTop: ` +
     (visible
       .slice(0, 6)
       .map(
@@ -236,7 +241,7 @@ export default function Cooccurrence() {
 
   function exportCsv() {
     const rows: (string | number)[][] = [
-      ["rank", "word_a", "word_b", "joint", "pmi", "loglik_g2", "chi2", "fisher_raw", "adjusted_or_raw", "family", "unit", "count_a", "count_b"],
+      ["rank", "word_a", "word_b", "joint", "pmi", "loglik_g2", "chi2", "fisher_raw", "adjusted_or_raw", "family", "comparison_family", "unit", "count_a", "count_b"],
     ];
     visible.forEach((p, i) =>
       rows.push([
@@ -247,7 +252,7 @@ export default function Cooccurrence() {
         p.pmi.toFixed(4),
         p.loglik.toFixed(4),
         p.chi2.toFixed(4),
-        p.pValue, Math.min(1,p.pValue*(correctionN??1)), family, grouped && bundled ? "object" : "record",
+        p.pValue, Math.min(1,p.pValue*(correctionN??1)), family, observedOnly ? "observed-only" : "all eligible", grouped && bundled ? "object" : "record",
         p.countA,
         p.countB,
       ]),
@@ -265,12 +270,18 @@ export default function Cooccurrence() {
         <h4>Statistical word collocation</h4>
         <p>
           <b>PMI</b> describes association strength. G² and χ² are descriptive.
-          Two-sided Fisher exact probabilities use the full family of {family.toLocaleString()} possible pairs when Bonferroni is selected.
+          Each pair uses a two-sided Fisher test. The selected comparison family contains {family.toLocaleString()} pairs before display filters.
           Small samples, shared formulas and related accounts limit interpretation. Select F to inspect the archive distribution.
         </p>
+        <label>Comparison family <select className="select" value={observedOnly?"observed":"eligible"}
+          onChange={e=>setObservedOnly(e.target.value==="observed")}>
+          <option value="eligible">All eligible pairs ({eligibleFamily})</option>
+          <option value="observed">Observed pairs only ({pairs.length}, exploratory)</option>
+        </select></label>
+        {observedOnly&&<p>Exploratory only. This choice excludes pairs that never occurred together and can make chance associations appear stronger.</p>}
         <p style={{ marginTop: 6, fontSize: 12 }}>
           Computed over {total} eligible {grouped && bundled ? "object groups" : "records"}.
-          {bundled && <label> <input type="checkbox" checked={grouped} onChange={e=>{setGrouped(e.target.checked);setPage(0);setFisherFor(null)}}/> Group catalogued faces by object</label>}
+          {bundled && <label> <input type="checkbox" checked={grouped} onChange={e=>{setGrouped(e.target.checked);setFisherFor(null)}}/> Group catalogued faces by object</label>}
           <br/>Grouping uses the union of signs and words across selected faces. Unlinked records stay separate.
         </p>
       </div>
@@ -370,9 +381,10 @@ export default function Cooccurrence() {
           moduleLabel="Co-occurrence"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ metric, minJoint, bonferroni, sigOnly, q, grouped }}
+          label={visible.length > 250 ? "Save top 250" : "Save finding"}
+          payload={{ metric, minJoint, bonferroni, sigOnly, q, grouped, showCI, collocatesOnly, observedOnly, correctionN, method:"two-sided Fisher" }}
           reportFn={() => {
-            const rows = visible.slice(0, 50);
+            const rows = visible.slice(0, 250);
             type R = (typeof rows)[number];
             const cols: SnippetColumn<R & { _i: number }>[] = [
               {
@@ -420,7 +432,7 @@ export default function Cooccurrence() {
               },
             ];
             const ranked = rows.map((p, i) => ({ ...p, _i: i + 1 }));
-            const meta = `${visible.length} pairs ranked by ${metricLabel}; showing top ${rows.length}. min joint ${minJoint}${sigOnly ? ", significant only" : ""}${bonferroni ? ", Bonferroni" : ""}.`;
+            const meta = `${visible.length} pairs by ${grouped&&bundled?"object":"record"} ranked by ${metricLabel}. Showing top ${rows.length}. Fisher family of ${family} ${observedOnly?"observed pairs (exploratory)":"eligible pairs"}. min joint ${minJoint}${sigOnly ? ", significant only" : ""}${bonferroni ? ", Bonferroni" : ""}.`;
             const html = snippetWrap(meta, snippetTable(ranked, cols));
             const markdown = `_${meta}_\n\n` + snippetTableMd(ranked, cols);
             return { html, markdown };
@@ -446,7 +458,7 @@ export default function Cooccurrence() {
             </tr>
           </thead>
           <tbody>
-            {visible.slice(offset,offset+100).map((p, i) => {
+            {resultsPage.rows.map((p, i) => {
               const key = `${p.a}|${p.b}`;
               return (
                 <tr key={key}>
@@ -539,18 +551,14 @@ export default function Cooccurrence() {
         </table>
       </div>
 
-      {visible.length>100 && <div className="toolbar"><button disabled={!offset} onClick={()=>setPage(offset/100-1)}>Previous</button>
-      {offset+1}–{Math.min(offset+100, visible.length)} of {visible.length} pairs
-      <button disabled={offset/100>=lastPage} onClick={()=>setPage(offset/100+1)}>Next</button></div>}
+      {resultsPage.pager}
       {visible.some((p) => p.joint <= LOW_N) && (
         <div
           className="dim"
           style={{ fontSize: 11, marginTop: 6, lineHeight: 1.5 }}
         >
           <span style={{ color: "var(--am)", marginRight: 4 }}>⚠</span>
-          Small-N pair (joint count ≤ {LOW_N}). The χ² normal approximation is
-          unreliable below ~5 expected per cell; use <b>F</b> for Fisher's exact
-          and treat the headline significance with caution.
+          Sparse pair (joint count ≤ {LOW_N}). Use <b>F</b> to inspect the counts by site and period.
         </div>
       )}
 
