@@ -5,7 +5,7 @@ import { WordToken } from "../components/WordToken";
 import { InscriptionLink } from "../components/InscriptionLink";
 import { GlyphPalette } from "../components/GlyphPalette";
 import { SaveFindingButton } from "../components/SaveFindingButton";
-import { csvEscape, downloadFile, MAX_ROWS } from "../lib/helpers";
+import { csvEscape, downloadFile } from "../lib/helpers";
 
 type MatchMode = "contains" | "exact" | "starts" | "ends";
 
@@ -32,6 +32,7 @@ export default function CorpusSearch() {
     scribe: string;
     period: string;
   }>;
+  const [page,setPage]=useState(0);
   const [q, setQ] = useState(typeof rp.q === "string" ? rp.q : "");
   const [mode, setMode] = useState<MatchMode>(
     rp.mode === "exact" || rp.mode === "starts" || rp.mode === "ends"
@@ -143,6 +144,7 @@ export default function CorpusSearch() {
     );
   }
 
+  const currentPage=Math.max(0,Math.min(page,Math.ceil(results.length/100)-1));
   return (
     <div className="panel">
       <h2>Corpus Search</h2>
@@ -338,13 +340,11 @@ export default function CorpusSearch() {
         onPick={(query) => setQ(query)}
       />
 
-      {results.length > MAX_ROWS ? (
-        <div className="card">
-          <div className="dim">
-            {results.length} results — narrow your search to display them.
-          </div>
-        </div>
-      ) : (
+      {results.length>100 && <div className="toolbar">
+        <button disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button>
+        {currentPage*100+1}–{Math.min(currentPage*100+100,results.length)} of {results.length}
+        <button disabled={(currentPage+1)*100>=results.length} onClick={()=>setPage(currentPage+1)}>Next</button>
+      </div>}
         <div className="table-wrap">
           <table>
             <thead>
@@ -356,7 +356,7 @@ export default function CorpusSearch() {
               </tr>
             </thead>
             <tbody>
-              {results.slice(0, 200).map((ins) => (
+              {results.slice(currentPage*100,currentPage*100+100).map((ins) => (
                 <tr key={ins.id}>
                   <td>
                     <InscriptionLink id={ins.id} />
@@ -373,7 +373,6 @@ export default function CorpusSearch() {
             </tbody>
           </table>
         </div>
-      )}
     </div>
   );
 }

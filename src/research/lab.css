@@ -1,0 +1,22 @@
+.lab {line-height:1.55;min-width:0;overflow-wrap:anywhere}
+.lab .lab-lead {padding:16px 18px;margin:10px 0 12px;border-left:3px solid var(--ac);background:var(--surface-1);border-radius:6px}
+.lab .lab-lead p {margin:4px 0 12px}
+.lab :is(h3,h4) {margin:18px 0 8px}
+.lab .lab-line {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.lab .lab-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:12px;margin:10px 0}
+.lab article {padding:14px;background:var(--surface-1);border-radius:8px;border:1px solid var(--border,#8885);min-width:0}
+.lab :is(button,select,input:not([type=checkbox]),textarea) {font:inherit;font-size:13px;max-width:100%;background:var(--bg);color:inherit;border:1px solid var(--border,#8887);border-radius:5px;padding:6px 9px;box-sizing:border-box}
+.lab :is(button,summary) {cursor:pointer}
+.lab button:disabled {opacity:.5;cursor:default}
+.lab button[aria-pressed=true], .lab button:hover:not(:disabled) {border-color:var(--ac);color:var(--ac);background:color-mix(in srgb,var(--ac) 9%,transparent)}
+.lab button:focus-visible,.lab input:focus-visible,.lab select:focus-visible {outline:2px solid var(--ac)}
+.lab label {max-width:100%;font-size:13px}
+.lab article label{display:block;margin:8px 0}
+.lab textarea {width:100%;display:block}
+.lab td {white-space:normal;max-width:400px}
+.lab .table-wrap {max-width:100%;overflow:auto}
+.lab canvas {display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;background:#f5f3ef;margin:10px 0}
+.lab summary,.lab a {color:var(--ac)}
+.lab details {margin:8px 0}
+.lab .lab-prominent {font-size:1.35em;font-weight:600}
+.lab progress{accent-color:var(--ac);max-width:100%}

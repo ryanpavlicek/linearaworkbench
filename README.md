@@ -1,5 +1,9 @@
 # Linear A Research Workbench
 
+**Version 3.0.0** · [Evidence Lab guide](docs/EVIDENCE.md) · [Migration and release notes](docs/RELEASE-3.md)
+
+Start with **Research → Evidence Lab** for physical-object concordances, held-out predictions, blind arithmetic, experimental sign imagery and comparative controls. Download a backup before upgrading. Evidence from the different studies must be interpreted in its archaeological context.
+
 A computational research environment for the **Linear A** corpus — the
 undeciphered Bronze Age Minoan script (~1800–1450 BCE). Built as a
 zero-dependency-at-runtime browser SPA that you can use online, run

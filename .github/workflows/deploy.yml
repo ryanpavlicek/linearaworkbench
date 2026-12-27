@@ -62,3 +62,45 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      - uses: actions/checkout@v6
+        if: github.event_name == 'workflow_run'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /package.json
+            /public/corpus/manifest.json
+            /public/controls/
+          sparse-checkout-cone-mode: false
+      - name: Check the public application and edition
+        if: github.event_name == 'workflow_run'
+        env:
+          REVISION: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+          origin = "https://linearaworkbench.xyz/"
+          def read(path):
+              url = origin + path + "?check=" + os.environ["REVISION"]
+              with urllib.request.urlopen(url, timeout=15) as response:
+                  return response.read()
+          def local(path):
+              with open(path) as file:
+                  return json.load(file)
+          version = local("package.json")["version"]
+          for attempt in range(10):
+              try:
+                  assert (version + "-").encode() in read("sw.js"), "Waiting for updated worker"
+                  manifest = json.loads(read("corpus/manifest.json"))
+                  assert manifest == local("public/corpus/manifest.json")
+                  for script in ("linearb", "cypriot"):
+                      path = "controls/" + script + ".json"
+                      assert json.loads(read(path)) == local("public/" + path)
+                  print("Live edition and known-script controls verified", manifest["paritySha256"])
+                  break
+              except Exception as exc:
+                  if attempt == 9:
+                      raise
+                  print("Waiting for propagation", repr(exc), flush=True)
+                  time.sleep(12)
+          PY

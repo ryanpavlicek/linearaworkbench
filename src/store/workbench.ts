@@ -1,3 +1,5 @@
+import {digest} from "../research/journal";
+import {WORKBENCH_VERSION} from "../lib/citations";
 import { create } from "zustand";
 import type {
   Annotation,
@@ -18,8 +20,6 @@ import type {
   ResearchNote,
   SavedHypothesis,
   SignData,
-  SiteEntry,
-  WordEntry,
 } from "../lib/types";
 import { COMPARISON_LANGUAGES } from "../data/languages";
 import {
@@ -27,7 +27,7 @@ import {
   parseScriptId,
   type ScriptId,
 } from "../data/scripts";
-import { KEYS, loadJson, saveJson } from "../lib/persistence";
+import { KEYS, loadJson, saveJson, selectEdition } from "../lib/persistence";
 import { normalizeCorpusJson, normalizeSignsJson } from "../lib/customCorpus";
 import {
   BUNDLED_CORPUS_PROVENANCE,
@@ -43,14 +43,8 @@ import {
 } from "../lib/signKeys";
 import { safeCorpusUrl } from "../lib/urlSafety";
 
-export interface CorpusIndex {
-  inscriptions: Inscription[];
-  byId: Map<string, Inscription>;
-  wordIndex: Map<string, WordEntry>;
-  siteIndex: Map<string, SiteEntry>;
-  signsByLabel: Map<string, SignData>;
-  signs: SignData[];
-}
+import {buildIndex,type CorpusIndex} from "../lib/corpusIndex";
+export {buildIndex,type CorpusIndex};
 
 interface UndoAction {
   inverse: () => void;
@@ -229,47 +223,7 @@ export const EMPTY_SCOPE: CorpusScope = {
   collectionId: null,
 };
 
-export function buildIndex(
-  inscriptions: Inscription[],
-  signs: SignData[],
-): CorpusIndex {
-  const byId = new Map<string, Inscription>();
-  const wordIndex = new Map<string, WordEntry>();
-  const siteIndex = new Map<string, SiteEntry>();
 
-  for (const ins of inscriptions) {
-    byId.set(ins.id, ins);
-    const site = ins.site || "?";
-    let s = siteIndex.get(site);
-    if (!s) {
-      s = { count: 0, inscriptionIds: [] };
-      siteIndex.set(site, s);
-    }
-    s.count++;
-    s.inscriptionIds.push(ins.id);
-
-    for (const w of ins.words) {
-      let e = wordIndex.get(w);
-      if (!e) {
-        e = { count: 0, inscriptionIds: [], sites: new Set<string>() };
-        wordIndex.set(w, e);
-      }
-      e.count++; // total occurrences (may repeat within one inscription)
-      // inscriptionIds holds DISTINCT inscriptions. All occurrences of a
-      // given word within one inscription are processed consecutively here
-      // (nothing else writes to this entry meanwhile), so guarding against
-      // the last-pushed id is sufficient to dedupe.
-      if (e.inscriptionIds[e.inscriptionIds.length - 1] !== ins.id)
-        e.inscriptionIds.push(ins.id);
-      e.sites.add(site);
-    }
-  }
-
-  const signsByLabel = new Map<string, SignData>();
-  for (const s of signs) signsByLabel.set(s.label, s);
-
-  return { inscriptions, byId, wordIndex, siteIndex, signsByLabel, signs };
-}
 
 function targetKey(t: AnnotationTarget): string {
   return `${t.kind}:${t.value}`;
@@ -349,6 +303,28 @@ function syncScriptEnvironment(
   });
 }
 
+export function studyContext(state:State){
+  return {
+    corpus:digest([state.corpusProvenance,state.corpus.inscriptions,state.corpus.signs]),
+    selection:digest([state.scope,state.collections.find(c=>c.id===state.scope.collectionId)]),
+    settings:digest([state.settings,state.hypothesis,state.customLanguages,state.tabletCategories]),
+  };
+}
+function researchState(){
+  return {
+    savedHypotheses: loadJson<SavedHypothesis[]>(KEYS.savedHypotheses, []),
+    customLanguages: loadJson<ComparisonLanguages>(KEYS.customLanguages, {}),
+    annotations: loadJson<Annotation[]>(KEYS.annotations, []),
+    pins: loadJson<Pin[]>(KEYS.pins, []),
+    collections: loadJson<Collection[]>(KEYS.collections, []),
+    tabletCategories: loadJson<Record<string,string>>(KEYS.tabletCategories, {}),
+    findings: loadJson<Finding[]>(KEYS.findings, []),
+    notes: loadJson<ResearchNote[]>(KEYS.notes, []),
+    settings: {...DEFAULT_SETTINGS,...loadJson<Partial<DisplaySettings>>(KEYS.settings,{})},
+    undoStack: [],hypothesis:{},overrideEvidence:{},detail:null,moduleIntent:null,scope:{...EMPTY_SCOPE},
+  };
+}
+
 export const useWorkbench = create<State>((set, get) => ({
   loaded: false,
   loadError: null,
@@ -403,7 +379,9 @@ export const useWorkbench = create<State>((set, get) => ({
 
   loadCorpusFromInscriptions(data, signs) {
     syncScriptEnvironment("lineara", signs);
+    const changed=selectEdition();
     set({
+      ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
       corpus: buildIndex(data, signs),
       scriptId: "lineara",
       loaded: true,
@@ -454,7 +432,7 @@ export const useWorkbench = create<State>((set, get) => ({
       const safeFilename =
         normalized.meta.exportFilename ?? sanitizeExportFilename(check.url);
       const corpusProvenance = makeCustomProvenance({
-        bundled: normalized.meta.bundled && scriptId === "lineara",
+        bundled: false, // Imported editions cannot claim the built-in workspace.
         script: scriptId,
         corpusSource:
           normalized.meta.corpusSource ??
@@ -475,7 +453,9 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
+      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
       set({
+        ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
         scriptId,
         loaded: true,
@@ -508,7 +488,7 @@ export const useWorkbench = create<State>((set, get) => ({
         normalized.meta.exportFilename ?? sanitizeExportFilename(label);
       const safeLabel = sanitizeProvenanceText(label);
       const corpusProvenance = makeCustomProvenance({
-        bundled: normalized.meta.bundled && scriptId === "lineara",
+        bundled: false, // Imported editions cannot claim the built-in workspace.
         script: scriptId,
         corpusSource: normalized.meta.corpusSource,
         datasetId: normalized.meta.datasetId,
@@ -526,7 +506,9 @@ export const useWorkbench = create<State>((set, get) => ({
           safeFilename ??
           "custom corpus");
       syncScriptEnvironment(scriptId, finalSigns, normalized.phoneticMap);
+      const changed=selectEdition([scriptId,corpusProvenance.datasetId,corpusProvenance.edition,normalized.inscriptions,normalized.phoneticMap]);
       return {
+        ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
         scriptId,
         loaded: true,
@@ -543,19 +525,7 @@ export const useWorkbench = create<State>((set, get) => ({
 
   rehydrateFromStorage() {
     set((s) => ({
-      savedHypotheses: loadJson<SavedHypothesis[]>(KEYS.savedHypotheses, []),
-      customLanguages: loadJson<ComparisonLanguages>(KEYS.customLanguages, {}),
-      annotations: loadJson<Annotation[]>(KEYS.annotations, []),
-      pins: loadJson<Pin[]>(KEYS.pins, []),
-      collections: loadJson<Collection[]>(KEYS.collections, []),
-      tabletCategories: loadJson<Record<string, string>>(KEYS.tabletCategories, {}),
-      findings: loadJson<Finding[]>(KEYS.findings, []),
-      notes: loadJson<ResearchNote[]>(KEYS.notes, []),
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...loadJson<Partial<DisplaySettings>>(KEYS.settings, {}),
-      },
-      undoStack: [],
+      ...researchState(),
       storageGeneration: s.storageGeneration + 1,
     }));
   },
@@ -914,6 +884,8 @@ export const useWorkbench = create<State>((set, get) => ({
     const id = genId();
     const entry: Finding = {
       ...finding,
+      study:{...studyContext(get()),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/3",
+        output:digest([finding.summary,finding.report,finding.payload])},
       id,
       createdAt: new Date().toISOString(),
     };

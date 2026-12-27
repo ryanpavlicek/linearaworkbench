@@ -1,3 +1,4 @@
+import {getActivePhoneticMap} from "./signKeys";
 // Structured JSON export of the workbench's enriched corpus. The shape is
 // designed for downstream use in Python / R / spreadsheets — every canonical
 // field from the upstream transcription is preserved, plus a `derived` block
@@ -206,6 +207,7 @@ export interface CorpusExportMeta {
 }
 
 export interface CorpusExport {
+  phoneticMap?: Record<string,string>;
   _meta: CorpusExportMeta;
   inscriptions: InscriptionExport[];
   signs?: SignData[];
@@ -419,6 +421,7 @@ export function buildCorpusExport(
     );
   }
   const result: CorpusExport = {
+    ...(!prov.bundled ? {phoneticMap:{...getActivePhoneticMap()}} : {}),
     _meta: {
       exportedAt: new Date().toISOString(),
       tool: TOOL_NAME,

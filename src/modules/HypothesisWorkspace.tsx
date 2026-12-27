@@ -1,3 +1,4 @@
+import { missing } from "../research/units";
 import { useMemo, useState } from "react";
 import { useWorkbench, getAllLanguages } from "../store/workbench";
 import { useMultiWords, csvEscape, downloadFile } from "../lib/helpers";
@@ -75,7 +76,7 @@ export default function HypothesisWorkspace() {
         }
       return best === Infinity ? 0 : 1 - best;
     };
-    const wordDiffs = evalWords.map(({ word }) => {
+    const wordDiffs = evalWords.filter(({word})=>!missing(word,A.overrides).length&&!missing(word,B.overrides).length).map(({ word }) => {
       const pa = wordToPhonetic(word, A.overrides);
       const pb = wordToPhonetic(word, B.overrides);
       const sa = bestScore(pa);
@@ -273,6 +274,7 @@ export default function HypothesisWorkspace() {
                       <WordToken word={word} />
                     </td>
                     {saved.map((h, i) => {
+                      if (missing(word,h.overrides).length) return <td key={i}>Unresolved</td>;
                       const ph = wordToPhonetic(word, h.overrides);
                       let best: { w: string; lang: string; dist: number } | null = null;
                       for (const [ln, entries] of Object.entries(allLangs)) {

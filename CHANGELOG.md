@@ -4,6 +4,13 @@ Notable changes to the Linear A Research Workbench. Released versions pin
 citations — `package.json`, `CITATION.cff`, and `WORKBENCH_VERSION` in
 [`src/lib/citations.ts`](src/lib/citations.ts) stay in sync.
 
+## 3.0.0 — 2026-12-27
+
+- Introduce the [Evidence Lab](docs/EVIDENCE.md) with physical groups, a reading register, held-out language and morphology controls, image analysis and blind ledger studies.
+- Correct 43 tablet records, withhold unmapped readings from phonetic scoring and adjust two-sided Fisher probabilities over all eligible word pairs.
+- Separate imported workspaces and protect unsaved edits. Save study identifiers with findings. Page search and co-occurrence results and move simulations to workers.
+- See [release and migration notes](docs/RELEASE-3.md).
+
 ## 2.1.2 — 2026-12-22
 
 ### Query Engine, Custom Corpus Parity & Storage Stability

@@ -1,0 +1,73 @@
+name: Publish verified Workbench 3.0.0
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+concurrency: workbench-3-release
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: workbench-app-v3.0.0
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: Check version and immutable release tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        id: check
+        run: |
+          [[ "$(node -p "require('./package.json').version")" == "3.0.0" ]] || exit 0
+          if gh release view v3.0.0 >/dev/null 2>&1; then exit 0; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Application asset already exists. Check its target before resuming."
+            exit 1
+          fi
+          test -s docs/RELEASE-3.md
+          echo "publish=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.publish == 'yes'
+        run: npm ci && npm run build
+      - if: steps.check.outputs.publish == 'yes'
+        name: Package the same relative-path build used by PyAegean
+        run: |
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+              --mtime='UTC 2020-01-01' \
+              --exclude='./upstream/images' \
+              --exclude='./upstream/papers' \
+              -cf - -C dist . | gzip -n > workbench-app.tar.gz
+          ls -lh workbench-app.tar.gz
+          sha256sum workbench-app.tar.gz | tee sha256.txt
+          {
+            echo '### workbench-app.tar.gz'
+            echo '```'
+            cat sha256.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - if: steps.check.outputs.publish == 'yes'
+        name: Publish immutable application and versioned source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" workbench-app.tar.gz sha256.txt --target "$GITHUB_SHA" \
+            --latest=false --title "Workbench app build 3.0.0" \
+            --notes "Relative-path app for PyAegean. Image and paper mirrors excluded."
+          gh release create v3.0.0 --target "$GITHUB_SHA" --latest \
+            --title "v3.0.0 — Linear A evidence and hypothesis testing" \
+            --notes-file docs/RELEASE-3.md

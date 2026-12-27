@@ -1,3 +1,5 @@
+import {currentEdition} from "./persistence";
+let bridgeEdition:string|null=null;
 // Optional loopback bridge for `aegean workbench --state <workspace.json>`.
 // Active only when the page is served from localhost / 127.0.0.1 / ::1 and
 // opened with `?localState=1`. Never runs on deployed public origins.
@@ -232,6 +234,7 @@ export function canAutoSave(): boolean {
  * on failure.
  */
 export async function hydrateLocalState(): Promise<LocalStateInitResult> {
+  bridgeEdition=currentEdition();
   cancelDebounce();
   pendingFollowUp = null;
 
@@ -525,6 +528,7 @@ async function executeSinglePush(
     return { status: "skipped", reason: "not-ready" };
   }
 
+  if(bridgeEdition!==null&&bridgeEdition!==currentEdition())return {status:"skipped",reason:"not-ready"};
   // Always build the backup fresh right before sending so retries or queued
   // pushes NEVER overwrite newer local edits with a stale snapshot.
   let backup: ReturnType<typeof buildBackup>;
@@ -630,6 +634,7 @@ async function executeSinglePush(
 
   let res: Response;
   try {
+    if(bridgeEdition!==null&&bridgeEdition!==currentEdition())return {status:"skipped",reason:"not-ready"};
     res = await fetch("/api/local/backup", {
       method: "PUT",
       headers,
@@ -878,6 +883,7 @@ export function overwriteRemoteLocalFile(): Promise<PushLocalStateResult> {
 
 /** Reset internal module state and timers — intended for unit tests only. */
 export function resetLocalBridgeForTests(): void {
+  bridgeEdition=null;
   cancelDebounce();
   pendingFollowUp = null;
   inFlightPush = null;

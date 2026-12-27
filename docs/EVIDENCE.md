@@ -1,0 +1,54 @@
+# Using the Evidence Lab
+
+Open **Research → Evidence Lab**. Start with one question for which a wrong answer would change your mind. Record the edition, units, split, endpoints, comparison set and seed before exploring the results. Keep a separate sample for the final test.
+
+## Follow one record
+
+Select HT86a. Inspect its lines and compare the record with HT86b. They belong to one provisional physical unit. When one face is the test case, neither face should be in training. Run the same experiment with a site or a scribal hand held out. If the sample becomes too small, record that outcome. Unassigned hands cannot support claims about individual scribes.
+
+The edition in [the manifest](../public/corpus/manifest.json) has 1,721 records. The [concordance](../src/research/concordance.json) groups 201 face identifiers, giving 1,616 provisional units. Grouping does not establish a physical join. The bundled links do not apply to imported editions. In particular, repeated or related administrative formulae can still cross a split.
+
+The tablet comparison with [SigLA](https://sigla.phis.me/kind/Tablet/) on 27 December 2026 found 413 exact matches among 452 catalogue labels after removing spaces. The remaining 39 require collation. They may include aliases, fragments or differences in editorial conventions. The six suggested aliases remain provisional. We corrected the support of 43 Zakros records and left ZA17 unchanged. Check the [published corpus](https://editions.efa.gr/?id=1050&r=publication) and [supplement](https://www.cnr.it/en/news/13529/a-major-addition-to-the-linear-a-corpus) before adding records. Respect the rights attached to drawings and photographs.
+
+## Inspect the signs
+
+1. Select a plate and a position. Line, token and sign numbers start at one. Count dividers when numbering source tokens. A transliterated position needs to be registered by hand on the photograph.
+2. Drag a rectangle or review a connected component suggested by Otsu thresholding. Inspect the edges under several lighting directions when using a local uncompressed PTM 1.2 LRGB file. The viewer accepts up to 16 megapixels. Directional lighting can accentuate cracks.
+3. Supply a reading, source or reviewer, variant, rationale and subjective probability. Keep alternatives. Save the proposal and **Export reviews**. Normalized coordinates and derived features travel with the review. Keep the original image and its credit separately.
+4. Compare examples from different objects. The descriptor contains eight gradient orientation bins in each of nine cells. Cosine similarity and exploratory clusters are sensitive to framing, scale, erosion and illumination. Verify the strongest mismatches manually.
+
+For ranking, the lab combines a supplied prior, a neighboring-sign score and an exponential weight on visual similarity. It excludes the query object and takes at most one prototype per other object for a reading. Check the result with visual weight zero. A high relative score can result from an incomplete list of alternatives. No visual classifier has been validated against expert annotations for the whole corpus.
+
+## Test structure before assigning sounds
+
+- **Paradigms** searches for pairs of stems sharing two initial or final sign sequences. Choose one or two signs. Check proposed missing cells in the withheld material. The shuffled runs compare the strongest competing pattern in each draw. Trying several widths, splits or filters creates additional tests.
+- **Reading models** estimates sign preferences on both sides of a hidden position. Check the actual held-out signs, including mistakes and unseen signs. Explore candidate boundaries on short undivided sequences. A frequent formula can predict a sign even when the linguistic interpretation is unknown.
+- **Ledgers** sums positive quantity lines before revealing their labels. Start with the prefix rule and exclude uncertain quantities. Sliding windows test more possibilities. Preserve the full denominator, failed equations and object identifiers. Require a proposed fraction to satisfy independent accounts. The optional noisy-equation model assumes a discrete prior and independent errors. A missing quantity is conditional on the chosen equation and its completeness.
+- **Co-occurrence** uses two-sided Fisher tests over presence in the selected units. In the bundled edition, at least three joint observations and a Bonferroni cutoff below 0.05 retain four pairs by record and two by grouped object. Examine the site and context breakdown before attributing a pattern to language.
+
+See [Davis on Linear A morphology](https://www.cambridge.org/core/books/undeciphered-aegean-scripts/linear-a-morphology/7E1FCC59D897E6D04129FFEA0B3CA342) and [Corazza and colleagues on fractions](https://www.sciencedirect.com/science/article/pii/S0305440320301357) for scholarly context. The Workbench experiments are independent implementations.
+
+## Test a comparative claim
+
+The known-script control replaces signs with opaque identifiers, holds out every fifth shuffled word and estimates alignments from paired readings. Compare sign and entire-word recovery with the majority and shuffled controls. Read the error list. These paired examples give the model more information than researchers have for Linear A. They cannot demonstrate unassisted decipherment.
+
+The supplied comparative wordlists are illustrative. With the conventional map, 316 of 995 distinct hyphenated forms have unresolved signs. Of the other 679, **677** match at distance 0.55 or below in the pooled reference search, but only **three** are exact. A broad search can make loose matches very easy. Run the seeded mapping permutations and inspect all thresholds, the empirical tail counts and the coverage. The permutation preserves the vowel and onset structure of the map. It does not capture every source of selection bias.
+
+For a specific proposal, use cited pairs with explicit language, meaning, morphology, date and borrowing assumptions. Keep related forms together. Inspect alignments and held-out failures. Record excluded rows and every hypothesis tried. Consult [Luo, Cao and Barzilay](https://aclanthology.org/P19-1303/) for background on alignment-based decipherment. Similarity alone establishes neither kinship nor translation.
+
+## Keep a reproducible copy
+
+Download a full backup before changing editions. Previous untagged work is associated with the built-in workspace. Keep a separate copy of older work on imported editions. Export before reloading if a conflict or storage error appears. Browser storage can be cleared. Treat unpublished readings, image metadata and notes in exports as sensitive.
+
+For a fresh SQLite study, use the matching [PyAegean research tools](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/linear-a-research.md) from source. In that checkout run the following commands, substituting the exported filename and fresh output paths.
+
+```sh
+python -m pip install -e '.[research]'
+python -m aegean.research --review review.json --database study.sqlite --out study.json
+```
+
+The extra supplies the optional CP-SAT solver. The base study uses the Python standard library. The study is separate from the bundled corpus. Compare the parity digest in each edition before reusing a position or joining two studies.
+
+## Data credits
+
+[Linear B](../public/controls/linearb.json) contains 149 entries, 147 suitable for this control. The lexical subset is © Wiktionary contributors via Kaikki and PyAegean, distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), with editorial readings. [Cypriot](../public/controls/cypriot.json) contains 52 entries with editions and credits per record, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or public domain as indicated. We selected and repackaged the lexica and readings from [PyAegean at 6834162](https://github.com/ryanpavlicek/pyaegean/tree/6834162799a315c4cba6a6f9c761770ba5a25619/src/aegean/data/bundled). These data retain their own terms separately from the software.

@@ -8,7 +8,7 @@
 // Format is intentionally simple JSON so it can be inspected, hand-edited,
 // or migrated by anything that reads JSON.
 
-import { PREFIX } from "./persistence";
+import { PREFIX,currentEdition,checkpoint } from "./persistence";
 
 const BACKUP_VERSION = 1;
 export const BACKUP_KIND = "linear-a-workbench-backup";
@@ -27,6 +27,7 @@ export const RESEARCH_IGNORED_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 export interface BackupFile {
+  edition?: string;
   kind: typeof BACKUP_KIND;
   version: number;
   exportedAt: string; // ISO timestamp
@@ -60,6 +61,7 @@ export function buildBackup(): BackupFile {
   }
   return {
     kind: BACKUP_KIND,
+    edition: currentEdition(),
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     app: { name: "Linear A Research Workbench" },
@@ -218,6 +220,9 @@ export function applyBackup(
     };
   }
 
+  if((file.edition??"bundled")!==currentEdition()){
+    return {ok:false,applied:0,skipped:0,cleared:0,error:"Backup belongs to a different corpus edition. Open its source workspace before restoring."};
+  }
   // Stage and validate every entry BEFORE touching localStorage.
   const staged: [string, string][] = [];
   let skipped = 0;
@@ -358,6 +363,11 @@ export function applyBackup(
     }
   }
   const ok = skipped === 0 && writeErrors === 0;
+  if(ok){
+    const final=new Map(staged);
+    for(const k of new Set([...previous.keys(),...final.keys()]))
+      checkpoint(k.slice(PREFIX.length),final.get(k)??null,previous.get(k)??priorForMerge.get(k)??null);
+  }
   return {
     applied,
     skipped,
@@ -381,7 +391,7 @@ export function clearAllWorkbenchData(): number {
     const k = localStorage.key(i);
     if (k && k.startsWith(PREFIX)) toRemove.push(k);
   }
-  for (const k of toRemove) localStorage.removeItem(k);
+  for (const k of toRemove){ localStorage.removeItem(k);checkpoint(k.slice(PREFIX.length),null,null); }
   return toRemove.length;
 }
 
