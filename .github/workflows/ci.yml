@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: ryanpavlicek/pyaegean
-          ref: 341e2b80936955672baab05f288c27b17a5856cd
+          ref: 47873b1944373e0a429ca6ca1793d262bb5285f4
           path: .checks/pyaegean
           persist-credentials: false
           sparse-checkout: src/aegean
@@ -85,6 +85,9 @@ jobs:
 
       - name: E2E smoke (build + preview + Chromium)
         run: npm run test:e2e
+
+      - name: Measure median worker dispatch across seven isolated sessions
+        run: npm run benchmark:browser
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

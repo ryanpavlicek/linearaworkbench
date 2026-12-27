@@ -1,45 +1,74 @@
-name: Publish verified Workbench 3.0.1
+name: Publish verified Workbench
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: write
-concurrency: workbench-3-release
+
+# One release event per version. Zenodo ingests every published release.
+concurrency:
+  group: workbench-3-release
+  cancel-in-progress: false
+
 jobs:
   publish:
     if: >-
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_sha == github.sha
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_sha == github.sha) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      TAG: workbench-app-v3.0.1
+      # Bump this deliberate release gate with package.json and the release notes.
+      RELEASE_VERSION: "3.0.2"
+      REQUESTED_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: "npm"
-      - name: Check version and immutable release tags
+      - name: Check the release gate and existing tags
         env:
           GH_TOKEN: ${{ github.token }}
         id: check
         run: |
-          [[ "$(node -p "require('./package.json').version")" == "3.0.1" ]] || exit 0
-          if gh release view v3.0.1 >/dev/null 2>&1; then exit 0; fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Application asset already exists. Check its target before resuming."
-            exit 1
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$REQUESTED_TAG" == "$tag" ]] || { echo "::error::Expected $tag"; exit 1; }
+            status=$(gh run list --workflow ci.yml --event push --branch main --commit "$GITHUB_SHA" \
+              --limit 1 --json conclusion --jq '.[0].conclusion')
+            [[ "$status" == "success" ]] || { echo "::error::Wait for passing CI on this commit"; exit 1; }
+          elif [[ "$version" != "$RELEASE_VERSION" ]]; then
+            echo "Release gate is closed for $tag"
+            exit 0
           fi
-          test -s docs/RELEASE-3.0.1.md
+          refs=$(git ls-remote --refs --tags origin "refs/tags/$tag" "refs/tags/workbench-app-$tag")
+          if [[ -n "$refs" ]]; then
+            echo "Already tagged for $tag. Preserving existing releases and pins."
+            exit 0
+          fi
+          test -s "docs/RELEASE-$version.md"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "NOTES=docs/RELEASE-$version.md" >> "$GITHUB_ENV"
           echo "publish=yes" >> "$GITHUB_OUTPUT"
       - if: steps.check.outputs.publish == 'yes'
         run: npm ci && npm run build
@@ -65,13 +94,13 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - if: steps.check.outputs.publish == 'yes'
-        name: Publish immutable application and versioned source
+        name: Publish a single source release with the application assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" workbench-app.tar.gz sha256.txt --target "$GITHUB_SHA" \
-            --latest=false --title "Workbench app build 3.0.1" \
-            --notes "Relative-path app for PyAegean. Image and paper mirrors excluded."
-          gh release create v3.0.1 --target "$GITHUB_SHA" --latest \
-            --title "v3.0.1 — Research recovery and reproducible results" \
-            --notes-file docs/RELEASE-3.0.1.md
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$head" == "$GITHUB_SHA" ]] || { echo "::error::main changed during the build"; exit 1; }
+          gh release create "$TAG" workbench-app.tar.gz sha256.txt \
+            --target "$GITHUB_SHA" --latest --title "Linear A Research Workbench $TAG" \
+            --notes-file "$NOTES"

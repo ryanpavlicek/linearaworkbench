@@ -234,7 +234,7 @@ stacked and a background color encoding the operation.
 
 ## Co-occurrence statistics
 
-Rank by PMI, G², Yates-corrected χ² or raw joint count. Probability estimates use two-sided Fisher tests. With V eligible word types, the Bonferroni family contains V × (V − 1) / 2 pairs including pairs with zero joint occurrences. Display filters do not shrink the family. Shared administrative contexts and scribal habits can still violate independence.
+Rank by PMI, G², Yates-corrected χ² or raw joint count. Probability estimates use two-sided Fisher tests. With V eligible word types, the Bonferroni family contains V × (V − 1) / 2 pairs including pairs with zero joint occurrences. The exploratory observed-only setting restricts the family to pairs seen together before display filters. Display filters do not shrink either family. A warning appears if any expected contingency cell is below five. The detail panel compares the pooled expectation with the sums of expectations within sites and periods. These are descriptive checks. Shared administrative contexts and scribal habits can still violate independence.
 
 Count a multi-sign word once per unit, either a record or a physical group.
 

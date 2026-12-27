@@ -1,7 +1,9 @@
+import {customEdition} from "../lib/workspace";
 import {sha256} from "@noble/hashes/sha2";
 import {bytesToHex} from "@noble/hashes/utils";
 import {matches} from "../lib/scopeSelection";
-import {digest} from "../research/journal";
+import {digest} from "../lib/workspace";
+import {canonicalSerialize} from "../lib/backup";
 import {WORKBENCH_VERSION} from "../lib/citations";
 import { create } from "zustand";
 import type {
@@ -308,7 +310,26 @@ function syncScriptEnvironment(
 }
 
 const corpusHashes=new WeakMap<CorpusIndex,string>();
-export function studyContext(state:State){
+type Snapshot = Pick<Finding,"module"|"payload"|"report"|"summary">;
+export function outputDigest(snapshot:Snapshot){
+  return digest(canonicalSerialize([snapshot.module,snapshot.summary,snapshot.report,snapshot.payload]));
+}
+
+function references(state:State, module:ModuleId, payload:unknown){
+  const params=payload as Record<string,unknown>|undefined;
+  switch(module){
+    case "hyp":return [getAllLanguages(state.customLanguages),state.collections.find(x=>x.id===params?.evalSource)];
+    case "roots":case "comp":return getAllLanguages(state.customLanguages);
+    case "hypws":return [getAllLanguages(state.customLanguages),state.savedHypotheses];
+    case "query":return [state.annotations.map(a=>a.target),
+      loadJson<{id:string}[]>(KEYS.savedQueries,[],false).find(q=>q.id===params?.diffWith)];
+    case "sem":return [state.collections,state.annotations];
+    case "lexicon":case "onomastics":return state.annotations;
+    case "struct":return state.tabletCategories;
+    default:return null;
+  }
+}
+export function studyContext(state:State,module:ModuleId=state.activeModule,payload?:unknown){
   const {scope,corpus}=state;
   let hash=corpusHashes.get(corpus);
   if(!hash){
@@ -318,13 +339,15 @@ export function studyContext(state:State){
   }
   const group=state.collections.find(c=>c.id===scope.collectionId);
   const members=scope.collectionId===null?null:new Set((group?.items??[]).filter(it=>it.kind==="inscription").map(it=>it.value));
-  const selectedIds=corpus.inscriptions.filter(ins=>matches(ins,scope,members)).map(ins=>ins.id);
+  const all=["hyp","hypws","lexicon","query","compare"].includes(module) ||
+    (module==="diachronic" && !(payload as {respectScope?:boolean}|undefined)?.respectScope);
+  const selectedIds=corpus.inscriptions.filter(ins=>all||matches(ins,scope,members)).map(ins=>ins.id);
   return {
     corpus:hash,
-    selection:digest([scope,selectedIds]),
+    selection:digest([scope,selectedIds]),size:selectedIds.length,
     selectedIds,
-    settings:digest([state.settings,state.hypothesis,state.customLanguages,state.tabletCategories]),
-    dependencies:digest([state.annotations,state.overrideEvidence,state.savedHypotheses,loadJson(KEYS.savedQueries,[])]),
+    settings:digest(canonicalSerialize(state.settings)),
+    dependencies:digest(canonicalSerialize(references(state,module,payload))),
     overrides:{...state.hypothesis},evidence:{...state.overrideEvidence},
   };
 }
@@ -476,7 +499,8 @@ export const useWorkbench = create<State>((set, get) => ({
         corpusProvenance.edition, normalized.inscriptions,
         finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
         Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
-      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap]);
+      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap],
+        customEdition(corpusProvenance,normalized.inscriptions,finalSigns,getActivePhoneticMap()));
       set({
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
@@ -534,7 +558,8 @@ export const useWorkbench = create<State>((set, get) => ({
         corpusProvenance.edition, normalized.inscriptions,
         finalSigns.map(sign => [sign.label, sign.glyph, sign.phonetic]),
         Object.entries(getActivePhoneticMap()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
-      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap]);
+      ], [scriptId, corpusProvenance.datasetId, corpusProvenance.edition, normalized.inscriptions, normalized.phoneticMap],
+        customEdition(corpusProvenance,normalized.inscriptions,finalSigns,getActivePhoneticMap()));
       return {
         ...(changed?{...researchState(),storageGeneration:get().storageGeneration+1}:{}),
         corpus: buildIndex(normalized.inscriptions, finalSigns),
@@ -912,8 +937,8 @@ export const useWorkbench = create<State>((set, get) => ({
     const id = genId();
     const entry: Finding = {
       ...finding,
-      study:{...studyContext(get()),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/3.0.1",
-        output:digest([finding.summary,finding.report,finding.payload])},
+      study:{...studyContext(get(),finding.module,finding.payload),scope:{...get().scope},version:WORKBENCH_VERSION,method:finding.module+"/3.0.2",
+        output:outputDigest(finding)},
       id,
       createdAt: new Date().toISOString(),
     };

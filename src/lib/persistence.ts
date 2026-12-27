@@ -5,13 +5,26 @@ const root="linear-a-workbench:";
 export let PREFIX=root;
 export const protectedKeys=new Set([
   "annotations","notes","saved-hypotheses","saved-queries","collections","findings","pins",
-  "custom-languages","reading-proposals","tablet-categories","scope-presets","report-layout",
+  "custom-languages","reading-proposals","tablet-categories","scope-presets","report-layout","sign-trainer",
 ]);
 const baseline=new Map<string,string|null>();
 const staged=new Map<string,{value:string|null}>();
 let priorPrefix:string|undefined;
+let recoveredId:string|undefined;
+export function previousEdition(){return recoveredId}
+function baseKey(full:string){return "law-retry-base:"+full}
+function markBase(full:string,value:string|null){
+  if(failedBases.has(full))return;
+  failedBases.set(full,value);
+  try{sessionStorage.setItem(baseKey(full),bytesToHex(sha256(JSON.stringify(value))))}catch{ /* memory only */ }
+}
+export function forgetBase(full:string){
+  failedBases.delete(full);
+  try{sessionStorage.removeItem(baseKey(full))}catch{ /* memory only */ }
+}
 
-export function selectEdition(input?:unknown,legacy?:unknown){
+export function selectEdition(input?:unknown,legacy?:unknown,preview?:string){
+  recoveredId=preview;
   const next=input===undefined?root:"linear-a-workbench-"+bytesToHex(sha256(JSON.stringify(input)))+":";
   priorPrefix=legacy===undefined?undefined:"linear-a-workbench-"+digest(legacy)+":";
   if(next===PREFIX)return false;
@@ -45,11 +58,11 @@ if(typeof window!=="undefined")window.addEventListener("beforeunload",event=>{
   if(busy()||unresolved()){event.preventDefault();event.returnValue=true}
 });
 
-export function loadJson<T>(key:string,fallback:T):T {
+export function loadJson<T>(key:string,fallback:T,track=true):T {
   try{
     const full=PREFIX+key;
     const raw=staged.has(full)?staged.get(full)!.value:localStorage.getItem(full);
-    if(protectedKeys.has(key))baseline.set(full,raw);
+    if(track&&protectedKeys.has(key))baseline.set(full,raw);
     if(!raw)return fallback;
     const parsed=JSON.parse(raw) as T;
     return parsed===null&&fallback!==null?fallback:parsed;
@@ -105,7 +118,7 @@ function saveProtected(key:string, raw:string|null):boolean {
     if(PREFIX===prefix)notifyWrite(key);
   },()=>{
     if(PREFIX===prefix&&staged.get(full)===entry)baseline.set(full,previous?previous.value:before);
-    if(!failedBases.has(full))failedBases.set(full,before);
+    markBase(full,before);
     keep(full,staged.get(full)?.value??raw??"null");
   }).finally(()=>{
     if(staged.get(full)===entry)staged.delete(full);
@@ -136,7 +149,8 @@ export function clearKey(key:string):void {
 export async function restoreChanges(changes:Change[],retry=false) {
   const prefix=PREFIX;
   await commitBatch(prefix,changes,protectedKeys,retry);
-  if(PREFIX===prefix)for(const {key} of changes)checkpoint(key,localStorage.getItem(prefix+key));
+  if(PREFIX!==prefix)throw Error("The workspace changed during the save.");
+  for(const {key} of changes)checkpoint(key,localStorage.getItem(prefix+key));
   announce();
 }
 export async function retryDrafts(){
@@ -147,11 +161,17 @@ export async function retryDrafts(){
     const full=prefix+key;
     // Across reloads the stale base may be unavailable. Never substitute the
     // newly loaded version as the base for an earlier unconfirmed edit.
-    if(!protectedKeys.has(key)||!failedBases.has(full))throw Error("Export these drafts to compare them with the saved copy.");
+    if(!protectedKeys.has(key))throw Error("Export these drafts to review them.");
+    if(!failedBases.has(full)){
+      const current=localStorage.getItem(full);
+      if(sessionStorage.getItem(baseKey(full))!==bytesToHex(sha256(JSON.stringify(current))))
+        throw Error("The saved record changed. Export both copies to compare.");
+      failedBases.set(full,current);
+    }
     return {key,raw:raw==="null"?null:raw,baseline:failedBases.get(full)!,merge:true};
   });
   await restoreChanges(changes,true);
-  for(const {key} of changes){failedBases.delete(prefix+key);notifyWrite(key)}
+  for(const {key} of changes){forgetBase(prefix+key);notifyWrite(key)}
 }
 const failedBases=new Map<string,string|null>();
 

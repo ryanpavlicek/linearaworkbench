@@ -96,11 +96,9 @@ describe("App integration — boot, search, open a tablet", () => {
     fireEvent.change(palette, { target: { value: "Accounting" } });
     fireEvent.keyDown(palette, { key: "Enter" });
 
-    await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { name: /accounting & metrology/i }),
-      ).toBeTruthy(),
-    );
+    // Allow the dynamically imported module to load on a busy CI runner.
+    expect(await screen.findByRole("heading", { name: /accounting & metrology/i },
+      { timeout: 5000 })).toBeTruthy();
     expect(useWorkbench.getState().activeModule).toBe("arith");
   });
 });

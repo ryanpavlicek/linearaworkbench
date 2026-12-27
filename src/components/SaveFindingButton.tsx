@@ -97,12 +97,12 @@ export function SaveFindingButton({
     setBusy(true);
     try {
       const state=useWorkbench.getState();
-      const before=studyContext(state);
+      const before=studyContext(state,module,payload);
       const resolvedPayload=payloadFn?await payloadFn():payload;
       const report=reportFn?await reportFn():undefined;
       const after=useWorkbench.getState();
       if(after.activeModule!==state.activeModule||after.moduleIntent!==state.moduleIntent||
-         JSON.stringify(before)!==JSON.stringify(studyContext(after))) {
+         JSON.stringify(before)!==JSON.stringify(studyContext(after,module,payload))) {
         toast("Inputs changed while the result was being captured. Review the result and try again.","error");
         return;
       }

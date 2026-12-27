@@ -97,7 +97,12 @@ export function initialize(prefix:string,keys:ReadonlySet<string>){
             const row=record.result as Entry|undefined;
             const raw=localStorage.getItem(key);
             if(previous.result===undefined){
-              if(raw!==null||row)original.put({raw,journal:row??null},key);
+              if(raw!==null||row){
+                const snapshot={raw,journal:row??null};
+                original.add(snapshot,key);
+                const check=original.get(key);
+                check.onsuccess=()=>{if(JSON.stringify(check.result)!==JSON.stringify(snapshot))tx.abort()};
+              }
               if(!row && raw!==null)edits.put({raw,previous:null,at:new Date().toISOString()},key);
             }
             if(row && row.raw!==raw){

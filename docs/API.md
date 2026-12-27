@@ -21,6 +21,18 @@ would ship as `/api/v2/` with `/v1/` left in place. The `_meta.notes` array
 in `corpus.json` documents the field semantics; the methodology behind the
 derived blocks is [docs/METHODOLOGY.md](METHODOLOGY.md).
 
+## Interpreting accounting results
+
+When `derived.balance` is present, read `status` first. The possible
+values are `unchecked` for zero total checks, `balanced` when all checks
+passed, and `discrepancy` when one or more failed. A missing balance
+block means the analysis is unavailable. Existing schema-v1 clients can
+use `totalsChecked > 0 && allBalance` to identify checked, balanced
+accounts. The legacy Boolean alone is true even for an empty check list.
+
+Custom workbench JSON can also carry a top-level `phoneticMap` from
+sign labels to sound values. The bundled static API uses the built-in map.
+
 ## Examples
 
 One tablet:

@@ -391,6 +391,7 @@ export default function CorpusBrowser() {
             <SaveFindingButton
               module="browse"
               moduleLabel="Corpus Browser"
+              payload={{ tab: "browse", sort }}
               defaultTitle="Corpus browse"
               summary={`${sorted.length} inscriptions in the current scope.\nFirst: ${sorted
                 .slice(0, 12)

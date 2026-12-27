@@ -35,3 +35,4 @@ public/upstream/fetch-failures.log
 # directory and the app will fall back to upstream CDNs at runtime.
 .stryker-tmp
 reports
+browser-timing.json

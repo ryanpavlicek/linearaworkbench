@@ -67,7 +67,7 @@ export default function Commodities() {
   const toast = useWorkbench((s) => s.toast_show);
   const [selected, setSelected] = useState<string | null>(() => textInput("selected", null));
   const [q, setQ] = useState(() => textInput("q", ""));
-  const [catFilter, setCatFilter] = useState<"all" | CommodityCategory>("all");
+  const [catFilter, setCatFilter] = useState<"all" | CommodityCategory>(()=>option("catFilter","all",["all","agricultural","livestock","people","material","vessel"]));
   const [termRank, setTermRank] = useState<"count" | "pmi">(() => option("termRank", "count", ["count","pmi"]));
   const { sort, toggle, sortRows } = useSort("occ", "desc");
 
@@ -281,7 +281,7 @@ export default function Commodities() {
           moduleLabel="Commodity Catalog"
           defaultTitle={findingTitle}
           summary={findingSummary}
-          payload={{ selected, q, termRank, sort }}
+          payload={{ selected, q, catFilter, termRank, sort }}
           reportFn={() => {
             const cap = 60;
             const slice = shown.slice(0, cap);

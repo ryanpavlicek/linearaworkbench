@@ -1,5 +1,5 @@
-import {studyContext} from "../store/workbench";
-import {digest} from "../research/journal";
+import {studyContext,outputDigest} from "../store/workbench";
+import {digest} from "../lib/workspace";
 import {WORKBENCH_VERSION} from "../lib/citations";
 import { useWorkbench } from "../store/workbench";
 import type { Finding, ModuleId } from "../lib/types";
@@ -112,20 +112,29 @@ export function FindingsPanel({
                   if(f.study){
                     const state=useWorkbench.getState();
                     const study=f.study;
-                    const stamp=studyContext({...state,scope:study.scope});
-                    const snapshot=digest([f.summary,f.report,f.payload]);
-                    const changed=stamp.corpus!==study.corpus||stamp.settings!==study.settings||
-                      study.version!==WORKBENCH_VERSION||snapshot!==study.output||
-                      stamp.selection!==study.selection||stamp.dependencies!==study.dependencies||
-                      study.method!==f.module+"/3.0.1";
-                    if(changed&&!window.confirm("The edition, settings, selection, saved result or supporting data changed. Reopen for exploration?"))return;
-                    if(stamp.corpus===study.corpus && study.overrides && Object.values(study.overrides).every(x=>typeof x==="string") &&
-                       digest(state.hypothesis)!==digest(study.overrides) &&
-                       window.confirm("Replace the active reading overrides with the saved readings for this finding?")){
+                    if(!study.scope || (study.scope.collectionId!==null &&
+                       !state.collections.some(c=>c.id===study.scope.collectionId))){
+                      state.toast_show("The saved collection is unavailable. Review the snapshot instead.","error");
+                      return;
+                    }
+                    const stamp=studyContext({...state,scope:study.scope},f.module,f.payload);
+                    if(study.method===f.module+"/3.0.2"){
+                      if(stamp.corpus!==study.corpus||stamp.settings!==study.settings||
+                         study.version!==WORKBENCH_VERSION||outputDigest(f)!==study.output||
+                         stamp.selection!==study.selection||stamp.dependencies!==study.dependencies||
+                         digest(stamp.selectedIds)!==digest(study.selectedIds)){
+                        state.toast_show("Inputs, collection or saved result changed. Review the original snapshot.","error");
+                        return;
+                      }
+                    }else if(!window.confirm("This finding uses an earlier method. Reopen for exploration with current inputs?"))return;
+                    if(stamp.corpus===study.corpus && study.overrides &&
+                       Object.values(study.overrides).every(x=>typeof x==="string") &&
+                       digest(state.hypothesis)!==digest(study.overrides)){
+                      if(!window.confirm("Replace the active reading overrides with the saved readings for this finding?"))return;
                       useWorkbench.setState({hypothesis:{...study.overrides},overrideEvidence:{...study.evidence}});
                     }
                     state.setScope(study.scope);
-                  }
+                  }else useWorkbench.getState().toast_show("Legacy finding. Some inputs may be missing.");
                   setActiveModule(f.module, {
                     focus,
                     payload: f.payload as

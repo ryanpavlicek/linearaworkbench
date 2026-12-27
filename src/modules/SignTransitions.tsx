@@ -443,7 +443,7 @@ export default function SignTransitions() {
           Export CSV
         </button>
         <SaveFindingButton
-          payload={{ selected, heatMode }}
+          payload={{ selected, sign:selected, heatMode }}
           module="signtrans"
           moduleLabel="Sign Transitions"
           defaultTitle="Sign transitions"
