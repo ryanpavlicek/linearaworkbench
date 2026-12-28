@@ -60,13 +60,18 @@ shares a core inventory of about 90 signs with the deciphered Linear B),
 but not the language. The corpus is small, fragmentary, and mostly
 administrative.
 
-This workbench organizes **59 interactive views across 34 sidebar workspaces**:
-searching, browsing, statistics, sign concordances, accounting verification,
-cross-language phonetic alignment, hypothesis testing, annotation, mapping,
-and side-by-side comparison. Everything is keyboard-accessible, works offline
+The sidebar groups interactive tools for searching, browsing, statistics,
+sign concordances, accounting verification, cross-language phonetic alignment,
+hypothesis testing, annotation, mapping and side-by-side comparison.
+Everything is keyboard-accessible, works offline
 after the first visit, and persists your work locally in the browser.
 
 ## Highlights
+
+Try **Signs & structure → Word parallels** with HT 9. Inspect the shared
+spellings on HT 122, remove one word across the corpus, then reverse the
+search. The [worked example](docs/METHODOLOGY.md#word-parallels) explains
+the ranking, the separate-face check and the published comparison.
 
 | | |
 |---|---|

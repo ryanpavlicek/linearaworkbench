@@ -480,6 +480,7 @@ function InscriptionNavigator({ id }: { id: string }) {
 }
 
 function InscriptionDetailBody({ id }: { id: string }) {
+  const openModule = useWorkbench((s) => s.setActiveModule);
   const ins = useWorkbench((s) => s.corpus.byId.get(id));
   const wordIndex = useWorkbench((s) => s.corpus.wordIndex);
   const scriptId = useWorkbench((s) => s.scriptId);
@@ -603,6 +604,10 @@ function InscriptionDetailBody({ id }: { id: string }) {
             <span>JSON</span>
           </button>
           <CiteButton id={ins.id} site={ins.site} />
+          <button type="button" className="btn btn-outline btn-sm"
+            onClick={() => openModule("parallels", { focus: ins.id })}>
+            Word parallels
+          </button>
           <button
             type="button"
             className="btn btn-outline btn-sm"

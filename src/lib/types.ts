@@ -217,6 +217,7 @@ export type ModuleId =
   | "network"
   | "collections"
   | "similarity"
+  | "parallels"
   | "map"
   | "kwic"
   | "stems"

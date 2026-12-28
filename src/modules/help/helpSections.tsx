@@ -2972,6 +2972,12 @@ export const SECTIONS: Section[] = [
           <Btn>Find similar</Btn> with your tablet as the pivot
         </li>
         <li>
+          For lists whose order changes, try <ModuleLink to="parallels">Word parallels</ModuleLink>.
+          Search for HT 9 or PA-DE. Check the shared forms on HT 122, then exclude
+          one word at a time to see how the ranks change. Clear the exclusions
+          before starting another comparison. Equal scores share a rank interval.
+        </li>
+        <li>
           Take the top matches to{" "}
           <ModuleLink to="compare">Compare Inscriptions</ModuleLink> and
           switch on the <b>interlinear</b> view — shared words align

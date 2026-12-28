@@ -434,6 +434,47 @@ unstable.
 **Implementation**: [`sequenceDistance`](../src/lib/algorithms.ts) and
 [`Similarity.tsx`](../src/modules/Similarity.tsx).
 
+## Word parallels
+
+In **Signs & structure → Word parallels**, try HT 9 in the bundled tablet corpus.
+Search by ID or spelling, then choose a query. A spelling helps you find the query.
+The ranking uses all its eligible words. Open the face links to check the full text.
+The two columns show matching forms in transcription order. Gaps between them may
+include words or quantities. For example, compare the position of `*324-DI-RA`
+relative to `PA-DE` and `*306-TU` on HT 9 and HT 122. Davis and Valério discuss
+this exception in [their 2020 study](https://www.academia.edu/44643375/2020_Names_and_designations_of_people_in_Linear_A_A_contextual_study_of_tablets_HT_85_and_117),
+p. 28, table 8 and note 18. A shared spelling alone cannot identify a person or a meaning.
+
+- Apply the current corpus scope and the support filter first. Group only faces
+  explicitly linked by the bundled concordance. Each imported record stands alone.
+  In **Separate faces**, compare individual records, exclude all faces of the query
+  object and retain the original object frequencies.
+- Keep exact uppercase hyphenated tokens containing a letter or asterisk and
+  only A-Z, digits, subscripts ₀ to ₉, asterisks or hyphens. Omit KU-RO, KI-RO,
+  KU-RA and PO-TO-KU-RO. Count a form once per unit. Repetitions remain in the
+  evidence view. Spelling variants stay distinct. No phonetic substitutions apply.
+- For **Rarity-weighted cosine** assign each present form weight ln(N / df).
+  N includes all scoped objects of the selected support, even empty ones. df counts
+  objects with that form. Sum squared weights on the intersection and divide by
+  the product of the two Euclidean lengths. Skip zero norms and nonpositive
+  scores. Round to 12 decimal places before ranking.
+- **Distinct shared words** scores the intersection size. **Rarest repeated word**
+  uses the lowest df greater than one, breaking frequency ties by first occurrence
+  in corpus order. All matches for that one form tie.
+- The first five positions include every boundary tie. With b better results and
+  t equal ones, each tied result receives max(0, min(1, (5 − b) / t)) credit.
+  This describes a uniform draw within ties. It is not a probability of relevance.
+  **Export study** includes the full positive ranking, eligible candidate IDs,
+  masks and raw frequencies. Saved findings reopen the controls.
+
+Click a word to remove it everywhere, including from the vector lengths. Try
+removing one shared form, reversing the search and restoring it. For a wider
+sensitivity check, the optional table 6 mask replaces the current exclusions
+with 26 Workbench strings mapped to the 19 entries in Davis and Valério, including
+variants and a possible join. This editorial mapping is explicit in
+[`wordParallels.ts`](../src/research/wordParallels.ts). It remains off by default.
+Selecting **Restore all** clears every exclusion.
+
 ## Interlinear alignment (Compare Inscriptions)
 
 The Compare Inscriptions interlinear view aligns the word sequences of 2–4

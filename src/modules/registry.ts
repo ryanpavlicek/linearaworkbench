@@ -2,8 +2,8 @@ import { lazy, type ComponentType } from "react";
 import type { ModuleDef, ModuleId } from "../lib/types";
 
 // Sidebar groups, ordered by workflow with the researcher's own workspace
-// first. Related views are consolidated into tabbed workspaces (34 sidebar
-// entries across 9 groups); every legacy sub-view id stays routable via
+// first. Related views are consolidated into tabbed workspaces.
+// Every legacy sub-view id stays routable via
 // MODULE_ALIASES and MODULE_COMPONENTS so existing permalinks, Help links,
 // and Command Palette searches land on the exact tab.
 export const MODULE_GROUPS: { group: string; items: ModuleDef[] }[] = [
@@ -106,6 +106,10 @@ export const MODULE_GROUPS: { group: string; items: ModuleDef[] }[] = [
         category: "descriptive",
       },
       { id: "similarity", name: "Similarity", group: "Signs & structure", category: "descriptive" },
+      {
+        id: "parallels", name: "Word parallels", group: "Signs & structure", category: "descriptive",
+        keywords: "search tablet shared vocabulary cosine rarity idf retrieval mask words HT9 HT122",
+      },
     ],
   },
   {
@@ -323,6 +327,7 @@ export const MODULE_COMPONENTS: Record<ModuleId, ComponentType> = {
   query: lazy(() => import("./QueryBuilder")),
   compare: lazy(() => import("./CompareInscriptions")),
   similarity: lazy(() => import("./Similarity")),
+  parallels: lazy(() => import("./WordParallels")),
   kwic: lazy(() => import("./Concordance")),
   scribes: Scribes,
   scribenet: Scribes,

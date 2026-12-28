@@ -6,6 +6,7 @@ import {
   Calculator,
   Compass,
   GraduationCap,
+  Search,
   PenTool,
   Sparkles,
   Terminal,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import { TOOL_REPO } from "../lib/corpusExport";
+import { ALL_MODULES } from "./registry";
 
 // The landing page — editorial studio overview with live corpus counts,
 // interactive entry cards, quick-start research probes, and a compact colophon.
@@ -83,7 +85,7 @@ export default function Home() {
       <div className="home-bento">
         <HomeCard
           icon={<Compass size={15} aria-hidden="true" />}
-          title="34 focused workspaces (59 views)"
+          title={ALL_MODULES.length + " workspaces"}
           text="Frequency, morphology & paradigms, co-occurrence (table + network graph), signs & graphotactics, accounting & metrology, chronology, geography, scribal analysis, full-text Younger commentary browse, and more — grouped in the left sidebar with related views tabbed together. See Methodology under Help for the formulas behind every analysis."
           onClick={() => setActive("browse")}
         />
@@ -110,6 +112,11 @@ export default function Home() {
       <section className="home-quickstart">
         <div className="home-quickstart-head">Try one right now</div>
         <div className="home-quickstart-row">
+          <button type="button" className="btn btn-outline btn-sm"
+            onClick={() => setActive("parallels")}>
+            <Search size={13} aria-hidden="true" />
+            Find parallels by shared words
+          </button>
           <button
             type="button"
             className="btn btn-outline btn-sm"

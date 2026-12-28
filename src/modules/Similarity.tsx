@@ -247,6 +247,10 @@ export default function Similarity() {
         >
           Clusters
         </button>
+        <button className="tab-btn" onClick={() =>
+          setActiveModule("parallels", { focus: pivotIns?.id })}>
+          Word parallels ↗
+        </button>
       </div>
 
       <div className="tab-row">
