@@ -95,6 +95,11 @@ export function buildCommentaryInscriptionMap(
     if (byDocId.has(id)) continue;
     const joint = byDocId.get(jointReadings[id]);
     if (joint) byDocId.set(id, joint);
+    if (id === "HTZd155,156,157") {
+      // Younger's overview covers HM 52 and the joined HM 54 + 53.
+      const graffiti = ["HTZd155", "HTZd157+156"].filter((item) => byDocId.has(item));
+      if (graffiti.length) byDocId.set(id, graffiti);
+    }
     // A range entry describes multiple numbered nodules. Never fill gaps
     // with a neighbouring record or attach the group to individual entries.
     const range = /^HTWa(\d+)-(\d+)$/.exec(id);

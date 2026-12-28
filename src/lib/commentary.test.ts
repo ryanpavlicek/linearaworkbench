@@ -8,7 +8,12 @@ import {
   fetchCommentaryHtml,
   sanitizeCommentaryHtml,
 } from "./commentary";
-import { COMMENTARY_BASE, commentaryUrl, sanitizeLocalMirrorPath } from "./helpers";
+import {
+  COMMENTARY_BASE,
+  COMMENTARY_ID_ALIASES,
+  commentaryUrl,
+  sanitizeLocalMirrorPath,
+} from "./helpers";
 import type { Inscription } from "./types";
 
 const root = resolve(__dirname, "..", "..");
@@ -114,6 +119,18 @@ describe("bundled upstream asset integrity", () => {
     expect(map.get("HTWa1032-1033")).toEqual(["HTWa1032", "HTWa1033"]);
     expect(map.get("HTWa1033")).toEqual(["HTWa1033"]);
     expect(map.get("HTWa1071")).toBeUndefined();
+    expect(map.get("KHWa1006-1008")).toEqual(["KHWa1006", "KHWa1007", "KHWa1008"]);
+    expect(map.get("HTZd155,156,157")).toEqual(["HTZd155", "HTZd157+156"]);
+    expect(map.get("THEtablet4")).toEqual(["THEtab.4"]);
+    expect(map.get("PH_29_")).toEqual(["PH29a", "PH29b"]);
+    const archiveIds = new Set(docs.map(({ id }) => id));
+    for (const [id, doc] of Object.entries(COMMENTARY_ID_ALIASES)) {
+      expect(archiveIds.has(doc), doc).toBe(true);
+      expect(map.get(doc), doc).toEqual(expect.arrayContaining(map.get(id)!));
+      for (const ins of map.get(id) ?? []) {
+        expect(decodeURIComponent(commentaryUrl(ins))).toMatch("/" + doc + ".html");
+      }
+    }
     const html = (id: string) =>
       readFileSync(resolve(upstreamRoot, "commentary", id + ".html"), "utf8");
     const jointDocs = docs.filter(({ id }) =>

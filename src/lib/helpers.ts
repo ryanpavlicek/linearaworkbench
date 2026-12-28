@@ -171,6 +171,34 @@ export const COMMENTARY_ID_ALIASES: Readonly<Record<string, string>> = {
   "HT62+73": "HT62[+]73",
   "HT79+83": "HT79[+]83",
   "HTWa1845+1733": "HTWa1845+1733q.v.",
+  HTWa1021bis: "HTWa_1021bis_",
+  KHWa1001: "KHWa1001,1002",
+  KHWa1002: "KHWa1001,1002",
+  KHWa1003: "KHWa1003,1004",
+  KHWa1004: "KHWa1003,1004",
+  KHWa1006: "KHWa1006-1008",
+  KHWa1007: "KHWa1006-1008",
+  KHWa1008: "KHWa1006-1008",
+  KHWa1009: "KHWa1009,1010",
+  KHWa1010: "KHWa1009,1010",
+  KHWa1014: "KHWa1014,1015",
+  KHWa1015: "KHWa1014,1015",
+  KHWc2029: "KHWc2029,2030",
+  KHWc2030: "KHWc2029,2030",
+  KHWc2044: "KHWc2044+2096",
+  KHWc2096: "KHWc2044+2096",
+  KHWc2059: "KHWc2059+2091+2092",
+  KHWc2091: "KHWc2059+2091+2092",
+  KHWc2092: "KHWc2059+2091+2092",
+  KHWc2088: "KHWc2088+2089+fr",
+  KHWc2089: "KHWc2088+2089+fr",
+  PH29: "PH_29_",
+  "THEfr.1": "THEsmalltabletfragment1",
+  "THEfr.2": "THEsmalltabletfragment2",
+  "THEfr.3": "THEsmalltabletfragment3",
+  "THEtab.4": "THEtablet4",
+  "THEtab.5": "THEtablet5",
+  "THEtab.6": "THEtablet6",
   ZOZa1: "ZOZA1",
 };
 
@@ -178,6 +206,10 @@ export const COMMENTARY_ID_ALIASES: Readonly<Record<string, string>> = {
 // per-fragment inscription ID. e.g. HT6a and HT6b both resolve to HT6.html,
 // HT127fr.1 to HT127.html. This helper derives the canonical parent ID.
 export function canonicalCommentaryId(inscriptionId: string): string {
+  // Some complete archive IDs contain a suffix which normally denotes a face.
+  if (Object.prototype.hasOwnProperty.call(COMMENTARY_ID_ALIASES, inscriptionId)) {
+    return inscriptionId;
+  }
   // HT 154 (HM 1370) and HT 154A (HM 1322) have separate entries.
   // The two sides of HT 154J share their own entry.
   if (inscriptionId === "HT154.") return "HT154";

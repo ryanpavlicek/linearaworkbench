@@ -407,7 +407,11 @@ export default function CommentaryBrowser() {
                 <h4>{selectedDoc.id}</h4>
                 {faces.length > 1 && (
                   <label>
-                    {/^HTWa\d+-\d+$/.test(selectedDoc.id) ? "Nodule" : "Face or fragment"}{" "}
+                    {/^(?:HT|KH)Wa\d+[,-]/.test(selectedDoc.id)
+                      ? "Nodule"
+                      : /^(?:KHWc|HTZd)/.test(selectedDoc.id)
+                        ? "Record"
+                        : "Face or fragment"}{" "}
                     <select value={selectedInscriptionId} onChange={(e) => setFace(e.target.value)}>
                       {faces.map((id) => (
                         <option key={id} value={id}>
