@@ -69,26 +69,19 @@ export const SECTIONS: Section[] = [
           <Btn>⚙ Display</Btn> settings popover, and a link to the upstream
           corpus source.
         </P>
-        <H3>Sidebar (left)</H3>
+        <H3>Home and the sidebar</H3>
         <P>
-          Lists every workspace, with a quick filter input at the top and
-          grouped by category — <b>Start</b> (Home, Corpus Search, Corpus
-          Browser, Guided Reader), <b>Research</b> (My Research, Query Builder,
-          Data Export, and more), Vocabulary, Signs &amp; structure, Accounts
-          &amp; content, Hypothesis testing, Distribution, <b>Learn</b>,
-          Programmatic, and Help. Above each module's content
-          you'll see a small <b>Descriptive</b> (green) or <b>Exploratory</b>{" "}
-          (amber) badge — descriptive modules report direct counts and
-          structural observations from the corpus; exploratory modules
-          produce heuristic / interpretive output that should be treated as
-          hypothesis rather than evidence. Hover the badge for the full
-          calibration; the per-module Help pages and the{" "}
-          <ModuleLink to="methodology">Methodology page</ModuleLink>{" "}
-          spell out the reasoning behind each one.
-          Click any module to switch to it; the active module is
-          highlighted with a blue left accent. Click a group header (or its{" "}
-          ▾/▸ chevron) to collapse or expand that section — your collapsed
-          sections are remembered between visits.
+          On <ModuleLink to="home">Home</ModuleLink>, read HT 13 step by step
+          or select its plate to open Younger’s commentary. Choose <b>All workspaces</b>
+          to browse the directory by topic. Type a tool, such as “Python”, to narrow
+          the list. The Python Toolkit opens the PyAegean examples directly.
+        </P>
+        <P>
+          The sidebar groups tools by task. Expand or collapse a group with
+          its heading, or use the filter above it. Analytical workspaces mark
+          direct observations as <b>Descriptive</b> and proposed interpretations
+          as <b>Exploratory</b>. See the{" "}
+          <ModuleLink to="methodology">Methodology page</ModuleLink> for the details.
         </P>
         <P>
           On phones and small tablets the sidebar collapses into a slide-in
@@ -572,7 +565,7 @@ export const SECTIONS: Section[] = [
     body: (
       <>
         <P>
-          The default landing module. Find inscriptions by ID, by any word
+          Find inscriptions by ID, by any word
           they contain, or by site / support / dating period / scribe.
         </P>
         <H3>Use it for</H3>
@@ -698,58 +691,35 @@ export const SECTIONS: Section[] = [
     body: (
       <>
         <P>
-          A standalone read-the-scholarship surface over the{" "}
-          <b>1,694 commentary HTML docs</b> bundled in{" "}
-          <code>public/upstream/commentary/</code> — John Younger's pre-2024
-          KU-era archive, mirrored via mwenge/lineara.xyz. Distinct from the
-          inline commentary panel that already sits inside every inscription's{" "}
-          detail modal: that surface is "I'm looking at HT13, show me its
-          commentary"; this one is "let me read across the archive itself."
+          Search the 1,694 documents in John Younger’s pre-2024 University of
+          Kansas archive, mirrored by mwenge/lineara.xyz. The same commentary
+          appears in the detail view of matching inscriptions.
         </P>
-        <H3>Layout</H3>
+        <H3>Finding a document</H3>
         <P>
-          Two-pane. The left list shows every doc grouped by site code (HT,
-          ARKH, KH, ZA…), with a count badge per site. Click a doc to read it
-          on the right pane, themed to match the app palette (the original{" "}
-          <code>&lt;font color&gt;</code> highlights are container-scoped, not
-          rewritten). The <Btn>standalone ↗</Btn> link opens the raw bundled
-          HTML in a new tab if you need an unstyled view.
+          Enter a tablet ID such as <code>HT 9</code> or a phrase such as
+          “libation”. An exact ID takes priority over mentions in other documents.
+          Choose a site from the menu to narrow the results. On a phone, tap
+          <b> Back to results</b> to return to the filtered list.
         </P>
-        <H3>Full-text search</H3>
+        <H3>Reading the evidence</H3>
         <P>
-          The search box at the top matches against the stripped text of{" "}
-          <em>every</em> commentary doc — type "libation" or "Hagia Triada"
-          or "KU-RO" and matching docs sort by hit count (the small{" "}
-          <code>N×</code> badge on each row). The pipeline is: site filter
-          chips → full-text search → group by site. A search index pre-built
-          at <code>npm run commentary:index</code> ships as a slim ~558 KB
-          JSON; the module loads it once and searches in-memory, so typing
-          feels live.
+          Open a document to see the available photograph and facsimile.
+          Select a face or fragment to change the images and the
+          <b> Open inscription</b> destination. The commentary covers the parent
+          document. Some entries have text only. <b>Original HTML</b> opens
+          Younger’s archived file in a new tab.
         </P>
-        <H3>Cross-link to the corpus</H3>
         <P>
-          When the selected doc's ID matches a loaded inscription (e.g.{" "}
-          <code>HT1.html</code> → inscription <code>HT1</code>), an{" "}
-          <Btn>Open inscription →</Btn> button takes you straight to that
-          tablet's detail modal — transliteration, glyphs, facsimile, plus
-          the same commentary rendered alongside the data. The archive covers
-          more inscriptions than the workbench's loaded corpus (some upstream
-          transliterations were skipped), so an italic note flags docs
-          without a matching loaded inscription.
+          Choose <b>Off</b>, <b>Facsimile</b>, <b>Photograph</b> or <b>Both</b>.
+          Your choice follows you between documents. When an inscription has
+          just one image type, that type is shown unless you chose <b>Off</b>.
+          Select an image to enlarge it. Press Escape to close it.
         </P>
-        <H3>Imagery alongside the commentary</H3>
         <P>
-          A 4-way toggle in the right pane — <b>Off</b> /{" "}
-          <b>Facsimile</b> / <b>Photograph</b> / <b>Both</b> — pulls the
-          matched inscription's editorial line drawing, photograph, or both,
-          shown as compact thumbnails above the commentary text (side by side
-          when you pick <b>Both</b>). <b>Click either thumbnail</b> to open a
-          full-resolution lightbox — Esc or click-away to close, with an{" "}
-          <b>open original ↗</b> link for the raw image file. Off by default
-          to keep the reading surface uncluttered. Chips for image types that
-          aren't bundled for the current inscription disable themselves with a
-          tooltip explaining why, and the whole row disables for commentary
-          docs that don't map to a loaded inscription at all.
+          If a file fails to load, use its retry button. For a local PyAegean
+          installation, <code>aegean workbench --fetch-images</code> downloads
+          and mounts the tablet images.
         </P>
         <Note>
           The commentary mirror is a pre-2024 snapshot. Younger has since

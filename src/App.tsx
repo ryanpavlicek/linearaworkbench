@@ -1,5 +1,5 @@
 import {Recovery} from "./research/Recovery";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useWorkbench } from "./store/workbench";
 import { initUrlSync } from "./store/urlSync";
 import { Sidebar } from "./components/Sidebar";
@@ -64,10 +64,12 @@ export function App({ localStateInit: _localStateInit }: AppProps = {}) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
+  const main = useRef<HTMLElement>(null);
   // Close the mobile nav whenever the active module changes (i.e. a
   // sidebar item was tapped). Avoids the drawer hanging open after nav.
   useEffect(() => {
     setMobileNavOpen(false);
+    if (main.current) main.current.scrollTop = 0;
   }, [activeModule]);
 
   const loadCustomCorpus = useWorkbench((s) => s.loadCorpusFromCustomUrl);
@@ -232,7 +234,7 @@ export function App({ localStateInit: _localStateInit }: AppProps = {}) {
         className="mobile-nav-backdrop"
         onClick={() => setMobileNavOpen(false)}
       />
-      <main className="main">
+      <main ref={main} className="main">
         <Recovery revision={storageGeneration}/>
         <LocalStateBanner />
         {loadError ? (

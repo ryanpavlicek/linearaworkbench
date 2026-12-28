@@ -113,20 +113,28 @@ self.addEventListener("fetch", (event) => {
 
   // Only public, same-origin readings and image files. Keep the mirror bounded.
   if (!url.search && /^upstream\/(?:images|commentary)\/.+\.(?:jpe?g|png|webp|html?)$/i.test(relPath)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE+"-readings");
-      try {
-        const res = await fetch(req);
-        if (isCacheableBasic(res) && !res.redirected && !/no-store|private/i.test(res.headers.get("cache-control")||"")) {
-          try {
-            await cache.put(req,res.clone());
-            const keys = await cache.keys();
-            for (const key of keys.slice(0,Math.max(0,keys.length-60))) await cache.delete(key);
-          } catch { /* An exhausted cache must not block live reading. */ }
-        }
-        return res;
-      } catch { return await cache.match(req) ?? Response.error() }
-    })());
+    // A blocked/full CacheStorage must never prevent a network read. Return
+    // the response immediately and keep the worker alive for optional writes.
+    const reading = fetch(req).catch(() => null);
+    const usable = res => isCacheableBasic(res) && !res.redirected &&
+      (/\.html?$/i.test(relPath) ? /^text\/html/i : /^image\//i)
+        .test(res.headers.get("content-type") || "");
+    const store = Promise.resolve().then(() => caches.open(CACHE + "-readings")).catch(() => null);
+    event.respondWith(reading.then(async res => {
+      if (usable(res)) return res;
+      const cache = await store;
+      const saved = await cache?.match(req).catch(() => null);
+      return usable(saved) ? saved : res ?? Response.error();
+    }));
+    event.waitUntil(reading.then(async res => {
+      if (!usable(res) || /no-store|private/i.test(res.headers.get("cache-control") || "")) return;
+      const copy = res.clone();
+      const cache = await store;
+      if (!cache) return;
+      await cache.put(req, copy);
+      const keys = await cache.keys();
+      for (const key of keys.slice(0, Math.max(0, keys.length - 60))) await cache.delete(key);
+    }).catch(() => { /* Caching is optional, including when storage is full. */ }));
     return;
   }
 

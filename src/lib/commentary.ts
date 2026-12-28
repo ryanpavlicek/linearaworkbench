@@ -58,44 +58,95 @@ export function sanitizeCommentaryHtml(html: string): string {
   return rewriteCommentaryImageUrls(sanitizeHtmlFragment(html));
 }
 
-/** Build a lookup from bundled commentary doc IDs (including Windows-safe
- *  sanitized filenames such as `APZa_3_` -> `APZa<3>`, `CR(_)Zf1` ->
- *  `CR(?)Zf1`, `HT(_)Wc3022` -> `HTWc3022(?)`) to a matching corpus
- *  inscription ID. */
+/** Keep every face and fragment attached to the parent commentary. Exact
+ *  matches come first, even when the input is a single-use Map iterator. */
 export function buildCommentaryInscriptionMap(
   inscriptionIds: Iterable<string>,
-): Map<string, string> {
-  const byDocId = new Map<string, string>();
-  for (const id of inscriptionIds) {
-    // Exact id always wins over derived canonical aliases.
-    byDocId.set(id, id);
-  }
-  for (const id of inscriptionIds) {
+  documents: readonly Pick<CommentaryDoc, "id">[] = [],
+): Map<string, string[]> {
+  const ids = Array.from(inscriptionIds);
+  const byDocId = new Map<string, string[]>();
+  for (const id of ids) byDocId.set(id, [id]);
+  for (const id of ids) {
     const canonical = canonicalCommentaryId(id);
-    const aliased = COMMENTARY_ID_ALIASES[canonical] ?? canonical;
-    const sanitized = sanitizeLocalMirrorPath(aliased);
-    if (!byDocId.has(canonical)) byDocId.set(canonical, id);
-    if (!byDocId.has(aliased)) byDocId.set(aliased, id);
-    if (!byDocId.has(sanitized)) byDocId.set(sanitized, id);
+    const alias = COMMENTARY_ID_ALIASES[canonical] ?? canonical;
+    for (const key of new Set([canonical, alias, sanitizeLocalMirrorPath(alias)])) {
+      const members = byDocId.get(key) ?? [];
+      if (!members.includes(id)) members.push(id);
+      byDocId.set(key, members);
+    }
+  }
+  // The bundled archive repeats some joint readings under each component
+  // number. Only link verified duplicates when there is no exact record.
+  const jointReadings: Record<string, string> = {
+    APZa3: "APZa_3_",
+    CRZf1: "CR(_)Zf1",
+    HT42: "HT42+59",
+    HT59: "HT42+59",
+    HT62: "HT62+73",
+    HT73: "HT62+73",
+    HT79: "HT79+83",
+    HT83: "HT79+83",
+    HT123: "HT123+124",
+    HT124: "HT123+124",
+  };
+  const nodules = ids.filter((id) => /^HTWa\d+$/.test(id));
+  for (const { id } of documents) {
+    if (byDocId.has(id)) continue;
+    const joint = byDocId.get(jointReadings[id]);
+    if (joint) byDocId.set(id, joint);
+    // A range entry describes multiple numbered nodules. Never fill gaps
+    // with a neighbouring record or attach the group to individual entries.
+    const range = /^HTWa(\d+)-(\d+)$/.exec(id);
+    if (!range) continue;
+    const start = Number(range[1]);
+    const end = Number(range[2]);
+    const members = nodules.filter((item) => {
+      const n = Number(item.slice(4));
+      return n >= start && n <= end;
+    });
+    if (members.length) byDocId.set(id, members);
   }
   return byDocId;
 }
 
-/** Fetch the raw HTML of a commentary file by its bundled filename
- *  (e.g. "HT1.html", "APZa1.html"). Returns sanitized HTML, or null on
- *  miss. Differs from helpers.commentaryUrl() in that this takes a
- *  filename directly rather than mapping an inscription id to a parent
- *  tablet id — the Browser is keyed by file, not by inscription. */
-export async function fetchCommentaryFile(
-  filename: string,
-): Promise<string | null> {
-  try {
-    const r = await fetch(`${COMMENTARY_BASE}/${encodeUrlPathSegment(filename)}`);
-    if (!r.ok) return null;
-    return sanitizeCommentaryHtml(await r.text());
-  } catch {
-    return null;
+export function commentaryFileUrl(filename: string): string {
+  return COMMENTARY_BASE + "/" + encodeUrlPathSegment(filename);
+}
+
+// Older service workers intercept bare mirror paths. A query on a retry
+// reaches the same static file directly, including on subpath deployments.
+// Never modify signed, custom or third-party URLs.
+export function directReadingUrl(src: string, attempt = 1): string {
+  const url = new URL(src, document.baseURI);
+  if (url.origin !== location.origin || url.search || !url.pathname.includes("/upstream/"))
+    return src;
+  url.searchParams.set("reading", String(attempt));
+  return url.href;
+}
+
+const commentaryCache = new Map<string, string>();
+/** Both reader surfaces cache only successfully sanitized bodies. A temporary
+ *  network failure must not poison an entire session. */
+export async function fetchCommentaryHtml(url: string): Promise<string | null> {
+  const cached = commentaryCache.get(url);
+  if (cached !== undefined) return cached;
+  for (const src of new Set([url, directReadingUrl(url)])) {
+    try {
+      const response = await fetch(src, src === url ? undefined : { cache: "reload" });
+      if (!response.ok) continue;
+      const raw = await response.text();
+      // Some static hosts answer a missing file with the app shell and HTTP 200.
+      if (!raw.trim() || /<div\s+id=["']root["']/i.test(raw)) continue;
+      const cleaned = sanitizeCommentaryHtml(raw);
+      if (!cleaned.trim()) continue;
+      commentaryCache.set(url, cleaned);
+      return cleaned;
+    } catch {
+      // Try the direct URL once, then let the reader retry explicitly.
+    }
   }
+  return null;
 }
 
 export interface CommentaryDoc {
@@ -130,8 +181,7 @@ export function loadCommentaryIndex(): Promise<CommentaryIndex> {
   if (!cachedIndex) {
     cachedIndex = fetch(COMMENTARY_INDEX_URL)
       .then((r) => {
-        if (!r.ok)
-          throw new Error(`commentary-index.json fetch failed: ${r.status}`);
+        if (!r.ok) throw new Error(`commentary-index.json fetch failed: ${r.status}`);
         return r.json() as Promise<CommentaryIndex>;
       })
       .catch((err) => {

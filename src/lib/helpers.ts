@@ -167,12 +167,23 @@ function encodePathSegments(relative: string): string {
 // Upstream commentary filenames that don't follow a mechanical ID transform.
 export const COMMENTARY_ID_ALIASES: Readonly<Record<string, string>> = {
   "HTWc3022(?)": "HT(_)Wc3022",
+  "HT42+59": "HT42[+]59",
+  "HT62+73": "HT62[+]73",
+  "HT79+83": "HT79[+]83",
+  "HTWa1845+1733": "HTWa1845+1733q.v.",
+  ZOZa1: "ZOZA1",
 };
 
 // The upstream commentary files are keyed by parent-tablet ID, not the
 // per-fragment inscription ID. e.g. HT6a and HT6b both resolve to HT6.html,
 // HT127fr.1 to HT127.html. This helper derives the canonical parent ID.
 export function canonicalCommentaryId(inscriptionId: string): string {
+  // HT 154 (HM 1370) and HT 154A (HM 1322) have separate entries.
+  // The two sides of HT 154J share their own entry.
+  if (inscriptionId === "HT154.") return "HT154";
+  if (/^HT154(?:[abcegklmn]|j[ab])$/.test(inscriptionId)) {
+    return inscriptionId.slice(0, 6).toUpperCase();
+  }
   let id = inscriptionId;
   // Strip ".fr.N", "fr.N", ".tab.N", "tab.N" fragment indicators
   id = id.replace(/\.?(?:fr|tab)\.\d+$/i, "");

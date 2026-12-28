@@ -1,21 +1,20 @@
 import { textInput, option } from "../lib/findingContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useScopedCorpus } from "../store/scope";
+import { retryInlineImage, useCommentaryHtml } from "../components/useCommentaryHtml";
+import "./commentaryBrowser.css";
+import { ExternalLink } from "lucide-react";
 import { useWorkbench } from "../store/workbench";
 import {
   buildCommentaryInscriptionMap,
-  fetchCommentaryFile,
+  commentaryFileUrl,
+  directReadingUrl,
   loadCommentaryIndex,
   YOUNGER_ACADEMIA_URL,
   type CommentaryDoc,
   type CommentaryIndex,
 } from "../lib/commentary";
-import {
-  COMMENTARY_BASE,
-  encodeUrlPathSegment,
-  upstreamAsset,
-} from "../lib/helpers";
+import { upstreamAsset } from "../lib/helpers";
 import { highlightHtml, linkifyTabletRefs } from "../lib/highlight";
 import { SaveFindingButton } from "../components/SaveFindingButton";
 import {
@@ -25,12 +24,7 @@ import {
   snippetWrap,
   type SnippetColumn,
 } from "../lib/reportSnippet";
-import type { Inscription, WordEntry } from "../lib/types";
 
-// 4-state imagery toggle for the right pane. Off is the default — keeps the
-// reading surface uncluttered and avoids fetching imagery the researcher
-// didn't ask for. The non-off states mirror what Corpus Browser's Imagery
-// tab uses so the controls feel the same across the app.
 type ImageMode = "off" | "facsimile" | "photograph" | "both";
 
 // Standalone browse/search surface over the 1,694 commentary HTML files
@@ -52,29 +46,29 @@ interface SearchHit {
   hits: number;
 }
 
-const TEXT_CACHE = new Map<string, string | null>();
-
 export default function CommentaryBrowser() {
-  const { wordIndex } = useScopedCorpus();
-  const { inscriptionIds, docToInscriptionId } = useMemo(() => {
-    const ids = new Set<string>();
-    for (const id of useWorkbench.getState().corpus.byId.keys()) ids.add(id);
-    return {
-      inscriptionIds: ids,
-      docToInscriptionId: buildCommentaryInscriptionMap(ids),
-    };
-  }, []);
+  const byId = useWorkbench((s) => s.corpus.byId);
+  const bundled = useWorkbench((s) => s.corpusProvenance.bundled);
   const showInscription = useWorkbench((s) => s.showInscription);
 
   const [index, setIndex] = useState<CommentaryIndex | null>(null);
+  const members = useMemo(
+    () => buildCommentaryInscriptionMap(byId.keys(), bundled ? index?.docs : undefined),
+    [byId, bundled, index],
+  );
   const [indexError, setIndexError] = useState<string | null>(null);
   const [query, setQuery] = useState(() => textInput("query", ""));
   const [siteFilter, setSiteFilter] = useState<string | null>(() => textInput("siteFilter", null));
   const [selectedId, setSelectedId] = useState<string | null>(() => textInput("selectedId", null));
-  const [html, setHtml] = useState<string | null | undefined>(undefined);
-  // Per-session imagery toggle — defaults to off so the reading surface is
-  // uncluttered and the module loads with no extra image fetches.
-  const [imageMode, setImageMode] = useState<ImageMode>(() => option("imageMode", "off", ["off","facsimile","photograph","both"]));
+  const [face, setFace] = useState(() => textInput("face", ""));
+  // The choice follows the reader between tablets, including an explicit Off.
+  // User-supplied editions may contain remote images. Load those on request.
+  const [imageMode, setImageMode] = useState<ImageMode>(() =>
+    option("imageMode", bundled ? "both" : "off", ["off", "facsimile", "photograph", "both"]),
+  );
+  const listRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const readerRef = useRef<HTMLDivElement>(null);
   // Click-to-enlarge lightbox for the imagery thumbnails.
   const [lightbox, setLightbox] = useState<{
     src: string;
@@ -96,32 +90,11 @@ export default function CommentaryBrowser() {
     };
   }, []);
 
-  // Reset the imagery toggle whenever the selected doc changes: imageMode is
-  // module-level, so a doc opened with "Facsimile" active would otherwise
-  // keep that mode on the next doc — which, if the next doc has only a photo,
-  // renders an empty imagery strip with no image and no explanatory hint.
   useEffect(() => {
-    setImageMode("off");
-  }, [selectedId]);
-
-  // Lazy-fetch the selected doc's full HTML.
-  useEffect(() => {
-    if (!selectedId || !index) return;
-    const doc = index.docs.find((d) => d.id === selectedId);
-    if (!doc) return;
-    if (TEXT_CACHE.has(doc.filename)) {
-      setHtml(TEXT_CACHE.get(doc.filename) ?? null);
-      return;
+    if (readerRef.current) readerRef.current.scrollTop = 0;
+    if (selectedId && backRef.current?.offsetWidth) {
+      backRef.current.focus({ preventScroll: true });
     }
-    let cancelled = false;
-    setHtml(undefined);
-    fetchCommentaryFile(doc.filename).then((cleaned) => {
-      TEXT_CACHE.set(doc.filename, cleaned);
-      if (!cancelled) setHtml(cleaned);
-    });
-    return () => {
-      cancelled = true;
-    };
   }, [selectedId, index]);
 
   // Site filter chip set: each unique site + its doc count, in count-desc
@@ -136,10 +109,15 @@ export default function CommentaryBrowser() {
       .sort((a, b) => b.count - a.count || a.site.localeCompare(b.site));
   }, [index]);
 
-  // The pipeline: site filter → full-text search → group by site.
+  // Put an exact document ID ahead of references to it in other readings.
+  const requestedId = query.toLowerCase().replace(/\s+/g, "");
   const { groupedHits, totalShown, totalMatched } = useMemo(() => {
     if (!index) return { groupedHits: [], totalShown: 0, totalMatched: 0 };
     const q = query.trim().toLowerCase();
+    const rank = (d: CommentaryDoc) => {
+      if (d.id.toLowerCase() === requestedId) return 2;
+      return members.get(d.id)?.some((id) => id.toLowerCase() === requestedId) ? 1 : 0;
+    };
     let docs: CommentaryDoc[] = index.docs;
     if (siteFilter) docs = docs.filter((d) => d.site === siteFilter);
 
@@ -150,16 +128,19 @@ export default function CommentaryBrowser() {
         hits.push({ doc: d, hits: 0 });
       } else {
         const n = countOccurrences(d.text, q);
-        if (n > 0) {
+        if (n > 0 || rank(d)) {
           hits.push({ doc: d, hits: n });
           matched++;
         }
       }
     }
 
-    // When a query is active, sort all matched docs by hit count desc.
+    // After exact IDs, sort matched docs by hit count.
     // When not, preserve the index's site/type/num natural order.
-    if (q) hits.sort((a, b) => b.hits - a.hits || a.doc.id.localeCompare(b.doc.id));
+    if (q)
+      hits.sort(
+        (a, b) => rank(b.doc) - rank(a.doc) || b.hits - a.hits || a.doc.id.localeCompare(b.doc.id),
+      );
 
     // Group by site (keeps the same order the sort produced — first
     // appearance of each site wins).
@@ -177,51 +158,30 @@ export default function CommentaryBrowser() {
       totalShown: hits.length,
       totalMatched: matched,
     };
-  }, [index, query, siteFilter]);
+  }, [index, members, query, requestedId, siteFilter]);
 
   const selectedDoc = useMemo(
-    () => (index && selectedId ? index.docs.find((d) => d.id === selectedId) ?? null : null),
+    () => (index && selectedId ? (index.docs.find((d) => d.id === selectedId) ?? null) : null),
     [index, selectedId],
   );
 
-  // Does the selected commentary doc's id resolve to a loaded inscription?
-  // The commentary archive covers more inscriptions than the workbench loads
-  // (it includes some that mwenge's transcription skips), so we check —
-  // including sanitized filenames (APZa_3_ -> APZa<3>, CR(_)Zf1 -> CR(?)Zf1).
-  const selectedInscriptionId = useMemo(() => {
-    if (!selectedDoc) return null;
-    const direct = docToInscriptionId.get(selectedDoc.id);
-    if (direct) return direct;
-    const base = selectedDoc.id.replace(/[a-z]$/, "");
-    return docToInscriptionId.get(base) ?? null;
-  }, [selectedDoc, docToInscriptionId]);
-
-  const selectedHasInscription = selectedInscriptionId !== null;
-
-  // Pull the full inscription record for the matched id so we can read its
-  // image arrays. Done via getState() rather than a selector because the
-  // corpus byId Map is stable — no re-render needed when selection changes.
-  const selectedInscription: Inscription | null = useMemo(() => {
-    if (!selectedInscriptionId) return null;
-    return useWorkbench.getState().corpus.byId.get(selectedInscriptionId) ?? null;
-  }, [selectedInscriptionId]);
-
-  const hasFacsimile = (selectedInscription?.facsimileImages.length ?? 0) > 0;
-  const hasPhoto = (selectedInscription?.images.length ?? 0) > 0;
-  const showFacsimile = imageMode === "facsimile" || imageMode === "both";
-  const showPhoto = imageMode === "photograph" || imageMode === "both";
-
-  // Used in the right pane to surface word-cloud-style stats about the
-  // selected doc (how many distinct Linear A word tokens the workbench has
-  // loaded for the corresponding inscription).
-  const selectedWordCount = useMemo(() => {
-    if (!selectedInscriptionId) return 0;
-    let n = 0;
-    for (const entry of wordIndex.values() as IterableIterator<WordEntry>) {
-      if (entry.inscriptionIds.includes(selectedInscriptionId)) n++;
-    }
-    return n;
-  }, [selectedInscriptionId, wordIndex]);
+  const { html, retry } = useCommentaryHtml(
+    selectedDoc ? commentaryFileUrl(selectedDoc.filename) : undefined,
+  );
+  const faces = selectedDoc ? (members.get(selectedDoc.id) ?? []) : [];
+  const selectedInscriptionId = faces.includes(face) ? face : faces[0];
+  const selectedInscription = byId.get(selectedInscriptionId);
+  const hasFacsimile = !!selectedInscription?.facsimileImages.length;
+  const hasPhoto = !!selectedInscription?.images.length;
+  // Keep the preference for the next tablet when only one medium exists.
+  const mode =
+    imageMode === "off"
+      ? "off"
+      : hasFacsimile && !hasPhoto
+        ? "facsimile"
+        : hasPhoto && !hasFacsimile
+          ? "photograph"
+          : imageMode;
 
   if (indexError) {
     return (
@@ -229,12 +189,10 @@ export default function CommentaryBrowser() {
         <div style={{ padding: 16 }}>
           <h3 style={{ marginTop: 0 }}>Commentary Browser</h3>
           <p className="dim">
-            Couldn't load the commentary search index:{" "}
-            <code>{indexError}</code>.
+            Couldn't load the commentary search index: <code>{indexError}</code>.
           </p>
           <p className="dim" style={{ fontSize: 12 }}>
-            If you're running locally, try{" "}
-            <code>npm run commentary:index</code> to (re)build{" "}
+            If you're running locally, try <code>npm run commentary:index</code> to (re)build{" "}
             <code>public/corpus/commentary-index.json</code>.
           </p>
         </div>
@@ -246,161 +204,125 @@ export default function CommentaryBrowser() {
     return (
       <div className="panel">
         <div style={{ padding: 16 }} className="dim">
-          Loading {`1,694`} commentary docs…
+          Loading commentary…
         </div>
       </div>
     );
   }
 
   return (
-    <div className="panel" style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* Header */}
-      <div style={{ padding: "12px 16px 8px", borderBottom: "1px solid var(--border)" }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0 }}>Commentary Browser</h3>
-          <span
-            title="Descriptive: presents source material as-is, no derived analysis"
+    <div className="panel commentary-browser">
+      <header className="cb-header">
+        <h3>Commentary Browser</h3>
+        <span>
+          John G. Younger · {index.docs.length.toLocaleString()} documents · KU archive, pre-2024
+        </span>
+      </header>
+      <div className="cb-layout" data-reading={!!selectedDoc}>
+        <div className="cb-filters">
+          <div className="cb-search">
+            <input
+              type="text"
+              aria-label="Search commentary"
+              placeholder="Tablet ID or text, e.g. HT 9 or KU-RO"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                className="btn btn-outline"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+              >
+                ✕
+              </button>
+            )}
+            <select
+              aria-label="Filter commentary by site"
+              value={siteFilter ?? ""}
+              onChange={(e) => setSiteFilter(e.target.value || null)}
+            >
+              <option value="">All sites</option>
+              {siteCounts.map(({ site, count }) => (
+                <option key={site} value={site}>
+                  {site} ({count})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="cb-sites">
+            <SiteChip
+              label="All"
+              count={index.docs.length}
+              active={!siteFilter}
+              onClick={() => setSiteFilter(null)}
+            />
+            {siteCounts.slice(0, 10).map(({ site, count }) => (
+              <SiteChip
+                key={site}
+                label={site}
+                count={count}
+                active={siteFilter === site}
+                onClick={() => setSiteFilter(siteFilter === site ? null : site)}
+              />
+            ))}
+          </div>
+          <div
+            className="dim"
             style={{
-              font: "600 10px var(--sans)",
-              color: "var(--gn)",
-              textTransform: "uppercase",
-              letterSpacing: 0.6,
-              border: "1px solid var(--gn)",
-              borderRadius: 3,
-              padding: "1px 5px",
+              fontSize: 11,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
             }}
           >
-            Descriptive
-          </span>
-          <span className="dim" style={{ fontSize: 12 }}>
-            {index.docs.length.toLocaleString()} bundled commentary docs · pre-2024 KU
-            mirror via mwenge/lineara.xyz
-          </span>
-        </div>
-        <p className="dim" style={{ fontSize: 13, margin: "6px 0 0", maxWidth: 720 }}>
-          Browse John Younger's per-tablet commentary directly. The archive
-          covers more inscriptions than the workbench's loaded corpus —
-          including ones whose transliterations the upstream skipped — so use
-          this as the read-the-scholarship-itself surface.
-        </p>
-      </div>
-
-      {/* Search + filter row */}
-      <div
-        style={{
-          padding: "10px 16px",
-          borderBottom: "1px solid var(--border)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-        }}
-      >
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input
-            type="text"
-            placeholder="Search commentary text (e.g. libation, Hagia Triada, KU-RO)…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ flex: 1, padding: "6px 10px", font: "13px var(--sans)" }}
-          />
-          {query && (
-            <button className="btn btn-outline" onClick={() => setQuery("")} title="Clear search">
-              ✕
-            </button>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-          <span className="dim" style={{ fontSize: 11, marginRight: 4 }}>
-            Site:
-          </span>
-          <SiteChip
-            label="All"
-            count={index.docs.length}
-            active={siteFilter === null}
-            onClick={() => setSiteFilter(null)}
-          />
-          {siteCounts.slice(0, 12).map(({ site, count }) => (
-            <SiteChip
-              key={site}
-              label={site}
-              count={count}
-              active={siteFilter === site}
-              onClick={() => setSiteFilter(siteFilter === site ? null : site)}
-            />
-          ))}
-          {siteCounts.length > 12 && (
-            <span className="dim" style={{ fontSize: 11 }}>
-              + {siteCounts.length - 12} smaller sites
+            <span>
+              {query
+                ? `${totalMatched.toLocaleString()} doc${totalMatched === 1 ? "" : "s"} match "${query.trim()}"${siteFilter ? ` in ${siteFilter}` : ""}`
+                : `Showing ${totalShown.toLocaleString()} doc${totalShown === 1 ? "" : "s"}${siteFilter ? ` from ${siteFilter}` : ""}`}
             </span>
-          )}
+            {query.trim() && totalMatched > 0 && (
+              <SaveFindingButton
+                module="commentary"
+                moduleLabel="Commentary Browser"
+                defaultTitle={`Commentary search: ${query.trim()}`}
+                summary={
+                  `"${query.trim()}" matches ${totalMatched} commentary doc${totalMatched === 1 ? "" : "s"}${siteFilter ? ` at ${siteFilter}` : ""}.\nTop: ` +
+                  (groupedHits
+                    .flatMap((g) => g.docs)
+                    .slice(0, 10)
+                    .map((h) => `${h.doc.id} (${h.hits}×)`)
+                    .join(", ") || "none") +
+                  "."
+                }
+                payload={{ query, siteFilter, selectedId, imageMode, face: selectedInscriptionId }}
+                reportFn={() => {
+                  const slice = groupedHits.flatMap((g) => g.docs).slice(0, 60);
+                  type R = (typeof slice)[number];
+                  const cols: SnippetColumn<R>[] = [
+                    {
+                      label: "Document",
+                      render: (h) => `<code>${esc(h.doc.id)}</code>`,
+                    },
+                    { label: "Site", render: (h) => esc(h.doc.site) },
+                    {
+                      label: "Hits",
+                      render: (h) => esc(h.hits),
+                      align: "right",
+                    },
+                  ];
+                  const meta = `Younger's commentary: "${query.trim()}" matches ${totalMatched} docs${siteFilter ? ` at ${siteFilter}` : ""}, exact ID first, then by hit count. ${slice.length < totalMatched ? `Showing the first ${slice.length}.` : ""}`;
+                  return {
+                    html: snippetWrap(meta, snippetTable(slice, cols)),
+                    markdown: `_${meta}_\n\n` + snippetTableMd(slice, cols),
+                  };
+                }}
+              />
+            )}
+          </div>
         </div>
-        <div
-          className="dim"
-          style={{
-            fontSize: 11,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <span>
-            {query
-              ? `${totalMatched.toLocaleString()} doc${totalMatched === 1 ? "" : "s"} match "${query.trim()}"${siteFilter ? ` in ${siteFilter}` : ""}`
-              : `Showing ${totalShown.toLocaleString()} doc${totalShown === 1 ? "" : "s"}${siteFilter ? ` from ${siteFilter}` : ""}`}
-          </span>
-          {query.trim() && totalMatched > 0 && (
-            <SaveFindingButton
-              module="commentary"
-              moduleLabel="Commentary Browser"
-              defaultTitle={`Commentary search: ${query.trim()}`}
-              summary={
-                `"${query.trim()}" matches ${totalMatched} commentary doc${totalMatched === 1 ? "" : "s"}${siteFilter ? ` at ${siteFilter}` : ""}.\nTop: ` +
-                (groupedHits
-                  .flatMap((g) => g.docs)
-                  .slice(0, 10)
-                  .map((h) => `${h.doc.id} (${h.hits}×)`)
-                  .join(", ") || "none") +
-                "."
-              }
-              payload={{ query, siteFilter, selectedId, imageMode }}
-              reportFn={() => {
-                const slice = groupedHits
-                  .flatMap((g) => g.docs)
-                  .slice(0, 60);
-                type R = (typeof slice)[number];
-                const cols: SnippetColumn<R>[] = [
-                  {
-                    label: "Document",
-                    render: (h) => `<code>${esc(h.doc.id)}</code>`,
-                  },
-                  { label: "Site", render: (h) => esc(h.doc.site) },
-                  {
-                    label: "Hits",
-                    render: (h) => esc(h.hits),
-                    align: "right",
-                  },
-                ];
-                const meta = `Younger's commentary: "${query.trim()}" matches ${totalMatched} docs${siteFilter ? ` at ${siteFilter}` : ""}, ranked by hit count. ${slice.length < totalMatched ? `Showing the first ${slice.length}.` : ""}`;
-                return {
-                  html: snippetWrap(meta, snippetTable(slice, cols)),
-                  markdown: `_${meta}_\n\n` + snippetTableMd(slice, cols),
-                };
-              }}
-            />
-          )}
-        </div>
-      </div>
 
-      {/* Two-pane body */}
-      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "minmax(220px, 320px) 1fr", minHeight: 0 }}>
-        {/* Left pane: doc list */}
-        <div
-          style={{
-            overflowY: "auto",
-            borderRight: "1px solid var(--border)",
-            background: "var(--surface-0)",
-          }}
-        >
+        <div className="cb-list" ref={listRef} role="region" aria-label="Commentary results">
           {groupedHits.length === 0 && (
             <div className="dim" style={{ padding: 16, fontSize: 12 }}>
               No commentary docs match.
@@ -431,52 +353,70 @@ export default function CommentaryBrowser() {
                   hits={hits}
                   query={query}
                   selected={doc.id === selectedId}
-                  onClick={() => setSelectedId(doc.id)}
+                  onClick={() => {
+                    setFace(
+                      members.get(doc.id)?.find((id) => id.toLowerCase() === requestedId) ?? "",
+                    );
+                    setSelectedId(doc.id);
+                  }}
                 />
               ))}
             </div>
           ))}
         </div>
 
-        {/* Right pane: reader */}
-        <div style={{ overflowY: "auto", padding: 16, minWidth: 0 }}>
+        <div className="cb-reader" ref={readerRef} role="region" aria-label="Commentary reading">
           {!selectedDoc && (
-            <div className="dim" style={{ fontSize: 13 }}>
-              Select a commentary doc on the left to read it here.
-              <ul style={{ marginTop: 12, paddingLeft: 18, lineHeight: 1.7 }}>
-                <li>
-                  Type in the search box to find all commentary mentioning a
-                  word or phrase (matches are ranked by hit count).
-                </li>
-                <li>
-                  Use the site chips to narrow to one findspot's docs.
-                </li>
-                <li>
-                  Each doc's body renders with the original{" "}
-                  <code>&lt;font color&gt;</code> annotations re-themed to the
-                  app palette. The <b>standalone ↗</b> link opens the raw
-                  bundled HTML in a new tab.
-                </li>
-              </ul>
+            <div className="cb-empty">
+              <h4>Read a document</h4>
+              <p>
+                Choose an entry to see the commentary, photographs and drawings. Search by tablet ID
+                or a phrase in Younger’s notes.
+              </p>
+              {!query && !siteFilter && (
+                <button
+                  className="btn btn-outline"
+                  onClick={() => {
+                    setFace("");
+                    setSelectedId("ARKH2");
+                  }}
+                >
+                  Open ARKH 2
+                </button>
+              )}
             </div>
           )}
 
           {selectedDoc && (
             <>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  gap: 10,
-                  marginBottom: 10,
-                  flexWrap: "wrap",
+              <button
+                ref={backRef}
+                className="cb-back btn btn-outline"
+                onClick={() => {
+                  const previous =
+                    listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]');
+                  setSelectedId(null);
+                  requestAnimationFrame(() => {
+                    (previous ?? listRef.current?.querySelector("button"))?.focus();
+                  });
                 }}
               >
-                <h4 style={{ margin: 0, fontSize: 18 }}>{selectedDoc.id}</h4>
-                <span className="dim" style={{ fontSize: 11 }}>
-                  {selectedDoc.filename} · site {selectedDoc.site}
-                  {selectedDoc.type ? ` · type ${selectedDoc.type}` : ""}
-                </span>
+                ← Back to results
+              </button>
+              <div className="cb-heading">
+                <h4>{selectedDoc.id}</h4>
+                {faces.length > 1 && (
+                  <label>
+                    {/^HTWa\d+-\d+$/.test(selectedDoc.id) ? "Nodule" : "Face or fragment"}{" "}
+                    <select value={selectedInscriptionId} onChange={(e) => setFace(e.target.value)}>
+                      {faces.map((id) => (
+                        <option key={id} value={id}>
+                          {id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <span style={{ flex: 1 }} />
                 {selectedInscriptionId && (
                   <button
@@ -488,145 +428,66 @@ export default function CommentaryBrowser() {
                   </button>
                 )}
                 <a
-                  href={`${COMMENTARY_BASE}/${encodeUrlPathSegment(selectedDoc.filename)}`}
+                  href={commentaryFileUrl(selectedDoc.filename)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="dim"
-                  style={{ fontSize: 11 }}
+                  style={{ fontSize: 12, display: "inline-flex", gap: 4, alignItems: "center" }}
                   title="Open the raw bundled HTML file in a new tab"
                 >
-                  standalone ↗
+                  Original HTML <ExternalLink size={12} aria-hidden />
                 </a>
               </div>
 
-              {/* Imagery toggle row — only meaningful when the doc has a
-                  matching loaded inscription, since otherwise there are no
-                  bundled images. Disabled-but-visible in that case so users
-                  understand why the toggle has no effect on those docs. */}
-              <ImageToggleRow
-                mode={imageMode}
-                setMode={setImageMode}
-                hasInscription={!!selectedInscriptionId}
-                hasFacsimile={hasFacsimile}
-                hasPhoto={hasPhoto}
-              />
-
-              {/* Imagery strip — stacks above the commentary when toggled on
-                  and the matched inscription actually has the chosen image
-                  type(s). Facsimile drawings have a light background painted
-                  in so dark-theme transparency doesn't render them invisible;
-                  photographs sit on the app surface unchanged. */}
-              {selectedInscription && imageMode !== "off" && (hasFacsimile || hasPhoto) && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 10,
-                    marginBottom: 12,
-                    alignItems: "flex-start",
-                  }}
-                >
-                  {showFacsimile && hasFacsimile && (
-                    <ImageThumb
-                      src={upstreamAsset(selectedInscription.facsimileImages[0])}
-                      alt={`${selectedInscription.id} facsimile drawing`}
-                      bg="#f4f1ea"
-                      captionColor="#666"
-                      caption={<>Facsimile · {selectedInscription.id}</>}
-                      onOpen={(src, alt, caption) => setLightbox({ src, alt, caption })}
-                    />
+              {selectedInscription ? (
+                <>
+                  <ImageToggleRow
+                    mode={mode}
+                    setMode={setImageMode}
+                    hasFacsimile={hasFacsimile}
+                    hasPhoto={hasPhoto}
+                  />
+                  {mode !== "off" && (hasFacsimile || hasPhoto) && (
+                    <div className="cb-plates">
+                      {(["facsimile", "photograph"] as const).map((kind) => {
+                        if (mode !== "both" && mode !== kind) return null;
+                        const isDrawing = kind === "facsimile";
+                        const files = isDrawing
+                          ? selectedInscription.facsimileImages
+                          : selectedInscription.images;
+                        return files.map((file, i) => {
+                          const suffix = files.length > 1 ? " " + (i + 1) + "/" + files.length : "";
+                          return (
+                            <ImageThumb
+                              key={[selectedInscription.id, kind, file, i].join(":")}
+                              src={upstreamAsset(file)}
+                              alt={
+                                selectedInscription.id +
+                                (isDrawing ? " facsimile drawing" : " photograph") +
+                                suffix
+                              }
+                              caption={
+                                (isDrawing ? "Facsimile" : "Photograph") +
+                                suffix +
+                                " · " +
+                                selectedInscription.id
+                              }
+                              onOpen={(src, alt, caption) => setLightbox({ src, alt, caption })}
+                            />
+                          );
+                        });
+                      })}
+                      {selectedInscription.imageRights && (
+                        <small>{selectedInscription.imageRights}</small>
+                      )}
+                    </div>
                   )}
-                  {showPhoto && hasPhoto && (
-                    <ImageThumb
-                      src={upstreamAsset(selectedInscription.images[0])}
-                      alt={`${selectedInscription.id} photograph`}
-                      bg="var(--surface-1)"
-                      caption={
-                        <>
-                          Photograph · {selectedInscription.id}
-                          {selectedInscription.imageRights && (
-                            <>
-                              {" · "}
-                              <span style={{ fontStyle: "italic" }}>
-                                {selectedInscription.imageRights.startsWith("©")
-                                  ? selectedInscription.imageRights
-                                  : `© ${selectedInscription.imageRights}`}
-                              </span>
-                            </>
-                          )}
-                        </>
-                      }
-                      onOpen={(src, alt, caption) => setLightbox({ src, alt, caption })}
-                    />
-                  )}
-                  {/* Honest no-imagery hint when the inscription is loaded
-                      but doesn't have the image type(s) the user picked.
-                      (imageMode is already narrowed to non-"off" by the
-                      enclosing conditional.) */}
-                  {((showFacsimile && !hasFacsimile) ||
-                    (showPhoto && !hasPhoto)) && (
-                      <div
-                        className="dim"
-                        style={{ fontSize: 11, fontStyle: "italic", flexBasis: "100%" }}
-                      >
-                        {!hasFacsimile && showFacsimile && !hasPhoto && !showPhoto
-                          ? `No facsimile bundled for ${selectedInscription.id}.`
-                          : !hasPhoto && showPhoto && !hasFacsimile && !showFacsimile
-                            ? `No photograph bundled for ${selectedInscription.id}.`
-                            : imageMode === "both"
-                              ? `Only ${hasFacsimile ? "facsimile" : "photograph"} bundled for ${selectedInscription.id}.`
-                              : null}
-                      </div>
-                    )}
-                </div>
-              )}
-
-              {/* Edge case: inscription loaded but has zero imagery of any
-                  kind, AND the toggle is on. Surface honestly. */}
-              {selectedInscription &&
-                imageMode !== "off" &&
-                !hasFacsimile &&
-                !hasPhoto && (
-                  <div
-                    className="dim"
-                    style={{
-                      fontSize: 11,
-                      fontStyle: "italic",
-                      marginBottom: 12,
-                    }}
-                  >
-                    The workbench has no facsimile or photograph bundled for{" "}
-                    {selectedInscription.id}.
-                  </div>
-                )}
-
-              {!selectedHasInscription && (
-                <div
-                  className="dim"
-                  style={{
-                    fontSize: 11,
-                    fontStyle: "italic",
-                    background: "var(--surface-1)",
-                    border: "1px dashed var(--border)",
-                    borderRadius: 4,
-                    padding: "4px 8px",
-                    marginBottom: 10,
-                  }}
-                >
-                  This commentary doc covers an inscription the workbench's
-                  loaded corpus doesn't include. You can still read the
-                  commentary; the workbench just has no transliteration /
-                  glyphs / facsimile for it.
-                </div>
-              )}
-
-              {selectedInscriptionId && selectedWordCount > 0 && (
-                <div className="dim" style={{ fontSize: 11, marginBottom: 10 }}>
-                  This inscription is loaded with <b>{selectedWordCount}</b>{" "}
-                  distinct word token{selectedWordCount === 1 ? "" : "s"}.
-                  Open the inscription to see them aligned with the
-                  facsimile and glyphs.
-                </div>
+                </>
+              ) : (
+                <p className="cb-note">
+                  No matching inscription in the loaded corpus. The commentary is still available
+                  below.
+                </p>
               )}
 
               {html === undefined && (
@@ -635,24 +496,23 @@ export default function CommentaryBrowser() {
                 </div>
               )}
               {html === null && (
-                <div className="dim" style={{ fontSize: 12 }}>
-                  Couldn't load <code>{selectedDoc.filename}</code>. If you're
-                  running with{" "}
-                  <code>VITE_COMMENTARY_BASE</code> pointing at upstream, the
-                  file may not be on the remote.
+                <div className="cb-error" role="alert">
+                  Unable to load {selectedDoc.filename}. Check your connection and try again.
+                  <button className="btn btn-outline btn-sm" onClick={retry}>
+                    Retry commentary
+                  </button>
                 </div>
               )}
               {html !== undefined && html !== null && (
                 <div
                   className="commentary-panel"
+                  onErrorCapture={retryInlineImage}
                   // Trusted: bundled mirror + sanitized in lib/commentary.
                   // Tablet references that resolve to loaded corpus ids
                   // become clickable (delegated below); an active search
                   // gets its hits marked in the text.
                   onClick={(e) => {
-                    const a = (e.target as HTMLElement).closest(
-                      "[data-ins]",
-                    );
+                    const a = (e.target as HTMLElement).closest("[data-ins]");
                     const id = a?.getAttribute("data-ins");
                     if (id) {
                       e.preventDefault();
@@ -662,11 +522,9 @@ export default function CommentaryBrowser() {
                   dangerouslySetInnerHTML={{
                     __html: highlightHtml(
                       linkifyTabletRefs(html, (cand) => {
-                        if (inscriptionIds.has(cand)) return cand;
+                        if (byId.has(cand)) return cand;
                         const base = cand.replace(/[a-z]$/, "");
-                        return base !== cand && inscriptionIds.has(base)
-                          ? base
-                          : null;
+                        return base !== cand && byId.has(base) ? base : null;
                       }),
                       query,
                     ),
@@ -684,9 +542,8 @@ export default function CommentaryBrowser() {
                   fontStyle: "italic",
                 }}
               >
-                Commentary mirrored from Younger's pre-2024 KU-hosted site
-                (via mwenge/lineara.xyz). Younger now publishes updated
-                material as PDFs on{" "}
+                Commentary mirrored from Younger's pre-2024 KU-hosted site (via mwenge/lineara.xyz).
+                Younger now publishes updated material as PDFs on{" "}
                 <a href={YOUNGER_ACADEMIA_URL} target="_blank" rel="noopener noreferrer">
                   academia.edu
                 </a>{" "}
@@ -709,85 +566,59 @@ export default function CommentaryBrowser() {
   );
 }
 
-// Compact, clickable image thumbnail for the imagery row. Sits side-by-side
-// with its sibling (facsimile + photograph share a row); click opens the
-// full-resolution lightbox.
+// Retry a failed local request outside the offline worker before showing
+// recovery controls. Key this component by document, face and file.
 function ImageThumb({
   src,
   alt,
-  bg,
   caption,
-  captionColor,
   onOpen,
 }: {
   src: string;
   alt: string;
-  bg: string;
-  caption: React.ReactNode;
-  captionColor?: string;
-  onOpen: (src: string, alt: string, caption: React.ReactNode) => void;
+  caption: string;
+  onOpen: (src: string, alt: string, caption: string) => void;
 }) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const failed = failedSrc === src;
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const url = attempt ? directReadingUrl(src, attempt) : src;
   return (
-    <figure style={{ margin: 0, maxWidth: 280 }}>
+    <figure>
       {failed ? (
-        <div
-          className="dim"
-          style={{
-            padding: "16px 12px",
-            fontSize: 11,
-            fontStyle: "italic",
-            textAlign: "center",
-            background: "var(--surface-1)",
-            border: "1px dashed var(--border)",
-            borderRadius: 4,
-          }}
-        >
-          Image unavailable.
+        <div className="cb-error">
+          <span>Could not load {alt}.</span>
+          <button
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Retry image
+          </button>
+          <a href={url} target="_blank" rel="noreferrer">
+            Open image ↗
+          </a>
         </div>
       ) : (
         <button
-          onClick={() => onOpen(src, alt, caption)}
+          className="cb-zoom"
+          onClick={() => onOpen(url, alt, caption)}
+          aria-label={"Enlarge " + alt}
           title="Click to enlarge"
-          style={{
-            display: "block",
-            padding: 6,
-            background: bg,
-            border: "1px solid var(--border)",
-            borderRadius: 4,
-            cursor: "zoom-in",
-            lineHeight: 0,
-          }}
         >
           <img
-            src={src}
+            key={url}
+            src={url}
             alt={alt}
-            loading="lazy"
-            onError={() => setFailedSrc(src)}
-            style={{
-              display: "block",
-              maxHeight: 200,
-              maxWidth: 260,
-              width: "auto",
-              height: "auto",
-              objectFit: "contain",
+            onError={() => {
+              if (attempt === 0 && directReadingUrl(src) !== src) setAttempt(1);
+              else setFailed(true);
             }}
           />
         </button>
       )}
-      <figcaption
-        className="dim"
-        style={{
-          fontSize: 10,
-          marginTop: 4,
-          textAlign: "right",
-          color: captionColor,
-        }}
-      >
-        {caption}
-        {!failed && <span style={{ opacity: 0.65 }}> · click to enlarge ⤢</span>}
-      </figcaption>
+      <figcaption>{caption}</figcaption>
     </figure>
   );
 }
@@ -816,6 +647,9 @@ function ImageLightbox({
 
   return createPortal(
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={alt}
       onClick={onClose}
       style={{
         position: "fixed",
@@ -859,9 +693,9 @@ function ImageLightbox({
             style={{ color: "#9cf", fontSize: 12 }}
             title="Open the original image file in a new tab (full resolution)"
           >
-            open original ↗
+            Open original
           </a>
-          <button className="btn btn-sm btn-outline" onClick={onClose}>
+          <button autoFocus className="btn btn-sm btn-outline" onClick={onClose}>
             Close ✕
           </button>
         </div>
@@ -885,7 +719,10 @@ function ImageLightbox({
 // KWIC-style snippet: the text around the query's first occurrence, with
 // the match itself emphasized. Gives the result list scannable context
 // instead of bare hit counts.
-function snippetFor(text: string, q: string): {
+function snippetFor(
+  text: string,
+  q: string,
+): {
   before: string;
   match: string;
   after: string;
@@ -922,11 +759,12 @@ function DocRow({
       ref.current.scrollIntoView({ block: "nearest" });
     }
   }, [selected]);
-  const snippet =
-    hits > 0 && query.trim() ? snippetFor(doc.text, query.trim()) : null;
+  const snippet = hits > 0 && query.trim() ? snippetFor(doc.text, query.trim()) : null;
   return (
     <button
       ref={ref}
+      aria-current={selected || undefined}
+      data-doc={doc.id}
       onClick={onClick}
       style={{
         display: "flex",
@@ -1015,37 +853,21 @@ function SiteChip({
   );
 }
 
-// 4-state toggle row for imagery. When there's no matching inscription, the
-// chips are disabled and a small note explains why. When the inscription
-// has only one of facsimile/photograph, the missing type's chip is also
-// disabled so the user doesn't pick something that can't render.
 function ImageToggleRow({
   mode,
   setMode,
-  hasInscription,
   hasFacsimile,
   hasPhoto,
 }: {
   mode: ImageMode;
   setMode: (m: ImageMode) => void;
-  hasInscription: boolean;
   hasFacsimile: boolean;
   hasPhoto: boolean;
 }) {
-  const noImagery = hasInscription && !hasFacsimile && !hasPhoto;
+  if (!hasFacsimile && !hasPhoto)
+    return <p className="cb-note">No images recorded for this inscription.</p>;
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        marginBottom: 10,
-        flexWrap: "wrap",
-      }}
-    >
-      <span className="dim" style={{ fontSize: 11, marginRight: 2 }}>
-        Imagery:
-      </span>
+    <div className="cb-modes" role="group" aria-label="Imagery">
       <ToggleChip
         label="Off"
         active={mode === "off"}
@@ -1055,51 +877,23 @@ function ImageToggleRow({
       <ToggleChip
         label="Facsimile"
         active={mode === "facsimile"}
-        disabled={!hasInscription || !hasFacsimile}
+        disabled={!hasFacsimile}
         onClick={() => setMode("facsimile")}
-        title={
-          !hasInscription
-            ? "Commentary doc has no matching loaded inscription"
-            : !hasFacsimile
-              ? "No facsimile drawing bundled for this inscription"
-              : "Show the editorial line drawing above the commentary"
-        }
       />
       <ToggleChip
         label="Photograph"
         active={mode === "photograph"}
-        disabled={!hasInscription || !hasPhoto}
+        disabled={!hasPhoto}
         onClick={() => setMode("photograph")}
-        title={
-          !hasInscription
-            ? "Commentary doc has no matching loaded inscription"
-            : !hasPhoto
-              ? "No photograph bundled for this inscription"
-              : "Show the photograph above the commentary"
-        }
       />
       <ToggleChip
         label="Both"
         active={mode === "both"}
-        disabled={!hasInscription || (!hasFacsimile && !hasPhoto)}
+        disabled={!hasFacsimile || !hasPhoto}
         onClick={() => setMode("both")}
-        title={
-          !hasInscription
-            ? "Commentary doc has no matching loaded inscription"
-            : !hasFacsimile && !hasPhoto
-              ? "No imagery bundled for this inscription"
-              : "Stack both image types above the commentary"
-        }
       />
-      {!hasInscription && (
-        <span className="dim" style={{ fontSize: 11, fontStyle: "italic" }}>
-          (no loaded inscription matches this doc)
-        </span>
-      )}
-      {noImagery && (
-        <span className="dim" style={{ fontSize: 11, fontStyle: "italic" }}>
-          (no imagery bundled)
-        </span>
+      {(!hasPhoto || !hasFacsimile) && (
+        <small>Only a {hasPhoto ? "photograph" : "facsimile"} is recorded.</small>
       )}
     </div>
   );
@@ -1110,34 +904,14 @@ function ToggleChip({
   active,
   disabled,
   onClick,
-  title,
 }: {
   label: string;
   active: boolean;
   disabled: boolean;
   onClick: () => void;
-  title?: string;
 }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      style={{
-        font: "11px var(--sans)",
-        padding: "2px 8px",
-        borderRadius: 12,
-        border: `1px solid ${active ? "var(--ac)" : "var(--border)"}`,
-        background: active ? "var(--ac)" : "transparent",
-        color: disabled
-          ? "var(--text-dim)"
-          : active
-            ? "var(--bg)"
-            : "var(--text-dim)",
-        opacity: disabled ? 0.45 : 1,
-        cursor: disabled ? "not-allowed" : "pointer",
-      }}
-    >
+    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={active}>
       {label}
     </button>
   );

@@ -1,13 +1,6 @@
-import { useEffect, useState } from "react";
-import {
-  canonicalCommentaryId,
-  commentaryUrl,
-  COMMENTARY_BASE,
-} from "../lib/helpers";
-import {
-  sanitizeCommentaryHtml,
-  YOUNGER_ACADEMIA_URL,
-} from "../lib/commentary";
+import { canonicalCommentaryId, commentaryUrl } from "../lib/helpers";
+import { retryInlineImage, useCommentaryHtml } from "./useCommentaryHtml";
+import { YOUNGER_ACADEMIA_URL } from "../lib/commentary";
 
 // Inline renderer for the bundled per-inscription commentary HTML (originally
 // from John Younger's KU site, mirrored via mwenge/lineara.xyz, served from
@@ -29,38 +22,11 @@ import {
 // For a standalone browse/search surface over all 1,694 commentary docs,
 // see the Commentary Browser module.
 
-// Cache fetched commentary bodies so re-opening the same inscription doesn't
-// re-hit the network. Keyed by canonical commentary id (HT6a → HT6).
-const cache = new Map<string, string | null>();
-
 export function CommentaryPanel({ inscriptionId }: { inscriptionId: string }) {
   const canonical = canonicalCommentaryId(inscriptionId);
-  const [html, setHtml] = useState<string | null | undefined>(
-    cache.has(canonical) ? cache.get(canonical) : undefined,
-  );
-
-  useEffect(() => {
-    if (cache.has(canonical)) {
-      setHtml(cache.get(canonical) ?? null);
-      return;
-    }
-    let cancelled = false;
-    setHtml(undefined);
-    fetch(commentaryUrl(inscriptionId))
-      .then((r) => (r.ok ? r.text() : null))
-      .then((text) => {
-        const cleaned = text ? sanitizeCommentaryHtml(text) : null;
-        cache.set(canonical, cleaned);
-        if (!cancelled) setHtml(cleaned);
-      })
-      .catch(() => {
-        cache.set(canonical, null);
-        if (!cancelled) setHtml(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [canonical, inscriptionId]);
+  const url = commentaryUrl(inscriptionId);
+  const filename = decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
+  const { html, retry } = useCommentaryHtml(url);
 
   return (
     <div
@@ -92,20 +58,17 @@ export function CommentaryPanel({ inscriptionId }: { inscriptionId: string }) {
           Commentary
         </span>
         <span className="dim" style={{ fontSize: 11 }}>
-          {canonical !== inscriptionId ? (
+          from <code>{filename}</code>
+          {canonical !== inscriptionId && (
             <>
-              from <code>{canonical}.html</code> · covers fragment{" "}
-              <code>{inscriptionId}</code>
-            </>
-          ) : (
-            <>
-              from <code>{canonical}.html</code>
+              {" "}
+              · covers <code>{inscriptionId}</code>
             </>
           )}
         </span>
         <span style={{ flex: 1 }} />
         <a
-          href={commentaryUrl(inscriptionId)}
+          href={url}
           target="_blank"
           rel="noopener noreferrer"
           className="dim"
@@ -123,19 +86,17 @@ export function CommentaryPanel({ inscriptionId }: { inscriptionId: string }) {
       )}
       {html === null && (
         <div className="dim" style={{ fontSize: 12 }}>
-          No commentary file bundled for this inscription. Most fragments
-          share a commentary page with their parent tablet (HT6a → HT6.html);
-          this one didn't resolve. Try the parent ID directly via the URL{" "}
-          <code>
-            {COMMENTARY_BASE}/{canonical}.html
-          </code>
-          .
+          Could not load the commentary for {canonical}.{" "}
+          <button className="btn btn-outline btn-sm" onClick={retry}>
+            Retry commentary
+          </button>
         </div>
       )}
       {html !== undefined && html !== null && (
         <>
           <div
             className="commentary-panel"
+            onErrorCapture={retryInlineImage}
             // We trust the bundled HTML (it's our own mirrored content,
             // sanitized above); React's dangerouslySetInnerHTML is the only
             // way to inject pre-formatted markup like this.
@@ -151,14 +112,9 @@ export function CommentaryPanel({ inscriptionId }: { inscriptionId: string }) {
               fontStyle: "italic",
             }}
           >
-            Commentary mirrored from Younger's pre-2024 KU-hosted site (via{" "}
-            mwenge/lineara.xyz). Younger now publishes updated material as{" "}
-            PDFs on{" "}
-            <a
-              href={YOUNGER_ACADEMIA_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            Commentary mirrored from Younger's pre-2024 KU-hosted site (via mwenge/lineara.xyz).
+            Younger now publishes updated material as PDFs on{" "}
+            <a href={YOUNGER_ACADEMIA_URL} target="_blank" rel="noopener noreferrer">
               academia.edu
             </a>{" "}
             — check there for the most current readings.

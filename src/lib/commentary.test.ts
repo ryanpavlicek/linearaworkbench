@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   buildCommentaryInscriptionMap,
+  directReadingUrl,
+  fetchCommentaryHtml,
   sanitizeCommentaryHtml,
 } from "./commentary";
-import {
-  COMMENTARY_BASE,
-  commentaryUrl,
-  sanitizeLocalMirrorPath,
-} from "./helpers";
+import { COMMENTARY_BASE, commentaryUrl, sanitizeLocalMirrorPath } from "./helpers";
 import type { Inscription } from "./types";
 
 const root = resolve(__dirname, "..", "..");
@@ -24,9 +22,7 @@ describe("sanitizeCommentaryHtml", () => {
     const cleaned = sanitizeCommentaryHtml(dirty);
     expect(cleaned).not.toContain("<script");
     expect(cleaned).not.toContain("onerror");
-    expect(cleaned).toContain(
-      `src="${COMMENTARY_BASE}/images/A402_VAS.jpg"`,
-    );
+    expect(cleaned).toContain(`src="${COMMENTARY_BASE}/images/A402_VAS.jpg"`);
     expect(cleaned).toContain('loading="lazy"');
   });
 
@@ -52,16 +48,88 @@ describe("buildCommentaryInscriptionMap", () => {
       "HT6a",
       "HT6b",
     ]);
-    expect(map.get("APZa_3_")).toBe("APZa<3>");
-    expect(map.get("CR(_)Zf1")).toBe("CR(?)Zf1");
-    expect(map.get("HT(_)Wc3022")).toBe("HTWc3022(?)");
-    expect(map.get("PH(_)31")).toBe("PH(?)31a");
-    expect(map.get("PKZb_")).toBe("PKZb?");
-    expect(map.get("HT6")).toBe("HT6a");
+    expect(map.get("APZa_3_")).toEqual(["APZa<3>"]);
+    expect(map.get("CR(_)Zf1")).toEqual(["CR(?)Zf1"]);
+    expect(map.get("HT(_)Wc3022")).toEqual(["HTWc3022(?)"]);
+    expect(map.get("PH(_)31")).toEqual(["PH(?)31a", "PH(?)31b"]);
+    expect(map.get("PKZb_")).toEqual(["PKZb?"]);
+    expect(map.get("HT6")).toEqual(["HT6a", "HT6b"]);
+  });
+});
+
+describe("commentary recovery", () => {
+  it("preserves exact IDs, faces and fragments when consuming one iterator", () => {
+    const map = buildCommentaryInscriptionMap(["HT9a", "HT9b", "HT9", "HT9fr.1"].values());
+    expect(map.get("HT9")).toEqual(["HT9", "HT9a", "HT9b", "HT9fr.1"]);
+    expect(map.get("HT9b")).toEqual(["HT9b"]);
+    expect(map.get("HT90")).toBeUndefined();
+  });
+
+  it("bypasses the readings worker only on bare local mirror paths", () => {
+    const path = "/workbench/upstream/images/HT42+59-Facsimile.jpg";
+    expect(directReadingUrl(path, 2)).toBe(location.origin + path + "?reading=2");
+    for (const src of ["https://example.org" + path, path + "?signed=1", "/images/photo.jpg"]) {
+      expect(directReadingUrl(src)).toBe(src);
+    }
+  });
+
+  it("never retains a failure or app shell and sanitizes a successful retry", async () => {
+    const src = "/upstream/commentary/ARKH2.html";
+    const mock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(new Response('<div id="root"></div>'))
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+      .mockResolvedValueOnce(new Response("<b>HM 1673</b><script>test()</script>"));
+    vi.stubGlobal("fetch", mock);
+    try {
+      expect(await fetchCommentaryHtml(src)).toBeNull();
+      expect(await fetchCommentaryHtml(src)).toBe("<b>HM 1673</b>");
+      expect(await fetchCommentaryHtml(src)).toBe("<b>HM 1673</b>");
+      expect(mock).toHaveBeenCalledTimes(4);
+      expect(mock).toHaveBeenLastCalledWith(location.origin + src + "?reading=1", {
+        cache: "reload",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
 describe("bundled upstream asset integrity", () => {
+  it("distinguishes HT 154 records and links only the documented joint readings", () => {
+    const corpus: Inscription[] = JSON.parse(readFileSync(corpusPath, "utf8"));
+    const { docs }: { docs: { id: string }[] } = JSON.parse(
+      readFileSync(resolve(root, "public/corpus/commentary-index.json"), "utf8"),
+    );
+    const map = buildCommentaryInscriptionMap(
+      corpus.map((ins) => ins.id),
+      docs,
+    );
+    expect(map.get("HT154")).toEqual(["HT154."]);
+    expect(map.get("HT154A")).toEqual(["HT154a"]);
+    expect(map.get("HT154J")).toEqual(["HT154ja", "HT154jb"]);
+    expect(map.get("HT42[+]59")).toEqual(["HT42+59"]);
+    expect(map.get("HT42")).toEqual(["HT42+59"]);
+    expect(map.get("HTWa1032-1033")).toEqual(["HTWa1032", "HTWa1033"]);
+    expect(map.get("HTWa1033")).toEqual(["HTWa1033"]);
+    expect(map.get("HTWa1071")).toBeUndefined();
+    const html = (id: string) =>
+      readFileSync(resolve(upstreamRoot, "commentary", id + ".html"), "utf8");
+    const jointDocs = docs.filter(({ id }) =>
+      /^(?:HTWa\d+-\d+|HT(?:42|59|62|73|79|83|123|124)|APZa3|CRZf1)$/.test(id),
+    );
+    expect(jointDocs.length).toBeGreaterThan(100);
+    for (const { id } of jointDocs) {
+      const group = map.get(id) ?? [];
+      expect(group.length, id).toBeGreaterThan(0);
+      for (const member of group) {
+        const filename = decodeURIComponent(commentaryUrl(member).split("/").pop()!);
+        expect(html(id) === html(filename.slice(0, -5)), id + " → " + member).toBe(true);
+      }
+    }
+  });
+
   it("every corpus facsimile and photograph resolves to a non-empty file under public/upstream/", () => {
     const corpus: Inscription[] = JSON.parse(readFileSync(corpusPath, "utf8"));
     const missing: string[] = [];
@@ -84,9 +152,7 @@ describe("bundled upstream asset integrity", () => {
     for (const f of readdirSync(commDir)) {
       if (!f.endsWith(".html")) continue;
       const raw = readFileSync(resolve(commDir, f), "utf8");
-      for (const m of raw.matchAll(
-        /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi,
-      )) {
+      for (const m of raw.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) {
         checkedTags++;
         const src = m[1];
         const relMatch = src.match(/^(?:\.\/)?(?:commentary\/)?images\/(.+)$/i);
@@ -122,6 +188,13 @@ describe("bundled upstream asset integrity", () => {
       "HTWc<3018>",
       "HTWc3022(?)",
       "IOZa<1>",
+      "HT42+59",
+      "HT62+73",
+      "HT79+83",
+      "HTWa1845+1733",
+      "HT154.",
+      "HT154ja",
+      "ZOZa1",
       "KNZb<27>",
       "KO(?)Zf2",
       "MAWc<5>",
