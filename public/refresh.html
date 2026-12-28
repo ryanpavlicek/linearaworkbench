@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check the Workbench · Linear A Research Workbench</title>
+<style>
+  :root {color-scheme: light dark; font: 16px/1.55 system-ui,sans-serif}
+  body {margin:0; background:#f7f4ef; color:#29231f}
+  main {margin:auto; max-width:42rem; padding:clamp(1rem,5vw,3.8rem) 1.3rem}
+  h1,h2 {font: bold 2rem/1.15 Georgia,serif; margin:.5em 0}
+  h2 {font-size:1.35rem}
+  .brand {font:bold 1rem Georgia,serif}
+  small,.brand {color:#88502e}
+  .plates {display:flex; gap:1rem; margin:1rem 0}
+  figure {flex:1; margin:0; min-width:0; text-align:center; font-size:.85rem}
+  img {background:white; display:block; width:100%; height:12rem; object-fit:contain; border-radius:6px; margin-bottom:.5rem}
+  a {color:inherit}
+  .action {display:inline-block; font-weight:600; padding:.6rem 1rem; text-decoration:none; background:#94451e; color:white; border-radius:6px}
+  #result {font-weight:600}
+  hr {border:0; border-top:1px solid #907c7055; margin:1.5rem 0}
+  @media (prefers-color-scheme:dark) {
+    body {background:#14110f; color:#efe7df}
+    small,.brand {color:#e69d75}
+    .action {background:#eb955e; color:#211308}
+  }
+</style>
+<main>
+  <div class="brand">Linear A Research Workbench</div>
+  <h1>Check for updates</h1>
+  <p>This page checks the installed Workbench and loads an original reading from the site. It leaves your research, settings and other tabs intact.</p>
+  <p id="update" role="status">Checking for an updated offline copy…</p>
+  <a class="action" href="./index.html#/m/commentary" id="open">Open Commentary Browser →</a>
+  <hr>
+  <h2>ARKH 2 · HM 1673</h2>
+  <div class="plates">
+    <figure><img id="drawing" alt="ARKH 2 facsimile"><figcaption>Facsimile</figcaption></figure>
+    <figure><img id="photo" alt="ARKH 2 photograph"><figcaption>Photograph</figcaption></figure>
+  </div>
+  <p id="result" role="status">Checking the original files…</p>
+  <p>If an older homepage appears, reload this page with <strong>Ctrl + Shift + R</strong> or <strong>⌘ + Shift + R</strong> on Mac. There is no need to clear site data.</p>
+  <small>GORILA III, pp. 6–7 · Linear A Research Workbench <span id="build">__WORKBENCH_VERSION__</span></small>
+</main>
+<script>
+  // Explicit repair visit. No account or research data is read or transmitted.
+  const stamp = Date.now();
+  const el = id => document.getElementById(id);
+  el("open").href = "./index.html?refresh=" + stamp + "#/m/commentary";
+  async function checkUpdate() {
+    if (!("serviceWorker" in navigator)) return "Offline storage is unavailable. You can still use the online Workbench.";
+    const reg = await navigator.serviceWorker.register("./sw.js", {updateViaCache: "none"});
+    await reg.update();
+    const worker = reg.installing || reg.waiting;
+    if (worker) {
+      worker.postMessage({type:"SKIP_WAITING"});
+      await new Promise((resolve, reject) => {
+        const check = () => {
+          if (worker.state === "activated") resolve();
+          if (worker.state === "redundant") reject();
+        };
+        worker.addEventListener("statechange", check);
+        check();
+      });
+    }
+    await navigator.serviceWorker.ready;
+    return "The Workbench has checked for updates. Open the reader below or reload an existing tab.";
+  }
+  Promise.race([checkUpdate(), new Promise((_, reject) => setTimeout(reject, 30000))])
+    .then(text => el("update").textContent = text)
+    .catch(() => el("update").textContent = "Could not confirm the offline update. Try the online reader below.");
+  async function checkImage(id, suffix) {
+    const target = el(id);
+    target.src = "./upstream/images/ARKH2-" + suffix + ".jpg?reading=" + stamp;
+    await target.decode();
+  }
+  async function checkText() {
+    const response = await fetch("./upstream/commentary/ARKH2.html?reading=" + stamp, {cache:"no-store"});
+    if (!response.ok || !(await response.text()).includes("1673")) throw Error();
+  }
+  Promise.allSettled([checkImage("drawing","Facsimile"), checkImage("photo","Inscription"), checkText()])
+    .then(results => {
+      const missing = ["facsimile", "photograph", "commentary"].filter((_,i)=>results[i].status !== "fulfilled");
+      el("result").textContent = missing.length ? "Unable to load " + missing.join(", ") + "." :
+        "Both images and John Younger’s commentary loaded.";
+    });
+</script>
+</html>

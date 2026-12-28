@@ -166,6 +166,14 @@ function encodePathSegments(relative: string): string {
 
 // Upstream commentary filenames that don't follow a mechanical ID transform.
 export const COMMENTARY_ID_ALIASES: Readonly<Record<string, string>> = {
+  HTWa1019: "HTWe1019",
+  HTWa1020: "HTWe1020",
+  HTWa1021: "HTWe1021",
+  HTWa1023: "HTWe1023",
+  HTWa1024: "HTWe1024",
+  HTWc3021: "HTWg3021",
+  MAZb15: "MAZbno.unknown",
+  KH79: "KH79+89",
   "HTWc3022(?)": "HT(_)Wc3022",
   "HT42+59": "HT42[+]59",
   "HT62+73": "HT62[+]73",

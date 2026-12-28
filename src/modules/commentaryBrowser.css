@@ -87,6 +87,21 @@
 }
 .cb-heading h4 {
   font: 600 22px var(--serif);
+  overflow-wrap: anywhere;
+}
+.cb-related {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 8px 0;
+}
+.cb-reader .cb-note {
+  max-width: 82ch;
+  line-height: 1.6;
+  margin: 6px 0 12px;
 }
 .cb-heading label,
 .cb-note {

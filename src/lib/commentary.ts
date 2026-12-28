@@ -14,6 +14,7 @@ import {
   sanitizeLocalMirrorPath,
 } from "./helpers";
 import { sanitizeHtmlFragment } from "./sanitizeHtml";
+import { readingInfo } from "./youngerEntries";
 
 export const YOUNGER_ACADEMIA_URL =
   "https://www.academia.edu/117949722/Younger_JG_Linear_A_folder_introduction";
@@ -91,8 +92,17 @@ export function buildCommentaryInscriptionMap(
     HT124: "HT123+124",
   };
   const nodules = ids.filter((id) => /^HTWa\d+$/.test(id));
+  const exactIds = new Set(ids);
   for (const { id } of documents) {
     if (byDocId.has(id)) continue;
+    const info = readingInfo(id);
+    if (info?.records || info?.group) {
+      const records = info.group
+        ? ids.filter(info.group)
+        : info.records!.filter((item) => exactIds.has(item));
+      if (records.length) byDocId.set(id, records);
+      continue;
+    }
     const joint = byDocId.get(jointReadings[id]);
     if (joint) byDocId.set(id, joint);
     if (id === "HTZd155,156,157") {
@@ -189,6 +199,13 @@ export function loadCommentaryIndex(): Promise<CommentaryIndex> {
         if (!r.ok) throw new Error(`commentary-index.json fetch failed: ${r.status}`);
         return r.json() as Promise<CommentaryIndex>;
       })
+      .then((index) => ({
+        ...index,
+        docs: index.docs.map((doc) => {
+          const site = readingInfo(doc.id)?.site;
+          return site ? { ...doc, site } : doc;
+        }),
+      }))
       .catch((err) => {
         cachedIndex = null;
         throw err;

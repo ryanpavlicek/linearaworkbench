@@ -15,6 +15,7 @@ import {
   type CommentaryIndex,
 } from "../lib/commentary";
 import { upstreamAsset } from "../lib/helpers";
+import { extraPlate, readingChoices, readingInfo, readingTitle } from "../lib/youngerEntries";
 import { highlightHtml, linkifyTabletRefs } from "../lib/highlight";
 import { SaveFindingButton } from "../components/SaveFindingButton";
 import {
@@ -26,6 +27,12 @@ import {
 } from "../lib/reportSnippet";
 
 type ImageMode = "off" | "facsimile" | "photograph" | "both";
+
+// PH(_)31 in the mirror and PH(?)31 in the corpus refer to the same tablet.
+// Allow a search without the uncertainty marker while retaining it on screen.
+function lookupId(value: string) {
+  return value.toLowerCase().replace(/\s+/g, "").replace(/^ph\([?_]\)(?=\d)/, "ph");
+}
 
 // Standalone browse/search surface over the 1,694 commentary HTML files
 // bundled in public/upstream/commentary/. Complement to the inline
@@ -110,13 +117,17 @@ export default function CommentaryBrowser() {
   }, [index]);
 
   // Put an exact document ID ahead of references to it in other readings.
-  const requestedId = query.toLowerCase().replace(/\s+/g, "");
+  const requestedId = lookupId(query);
   const { groupedHits, totalShown, totalMatched } = useMemo(() => {
     if (!index) return { groupedHits: [], totalShown: 0, totalMatched: 0 };
     const q = query.trim().toLowerCase();
     const rank = (d: CommentaryDoc) => {
-      if (d.id.toLowerCase() === requestedId) return 2;
-      return members.get(d.id)?.some((id) => id.toLowerCase() === requestedId) ? 1 : 0;
+      if (lookupId(d.id) === requestedId) return 4;
+      const info = readingInfo(d.id);
+      if (info?.title && lookupId(info.title).includes(requestedId))
+        return info.group ? 1 : 2;
+      if (!members.get(d.id)?.some((id) => lookupId(id) === requestedId)) return 0;
+      return info?.group ? 1 : info?.records ? 2 : 3;
     };
     let docs: CommentaryDoc[] = index.docs;
     if (siteFilter) docs = docs.filter((d) => d.site === siteFilter);
@@ -168,11 +179,16 @@ export default function CommentaryBrowser() {
   const { html, retry } = useCommentaryHtml(
     selectedDoc ? commentaryFileUrl(selectedDoc.filename) : undefined,
   );
-  const faces = selectedDoc ? (members.get(selectedDoc.id) ?? []) : [];
+  const info = selectedDoc ? readingInfo(selectedDoc.id) : undefined;
+  const faces = selectedDoc
+    ? readingChoices(selectedDoc.id, members.get(selectedDoc.id) ?? [], bundled)
+    : [];
   const selectedInscriptionId = faces.includes(face) ? face : faces[0];
   const selectedInscription = byId.get(selectedInscriptionId);
-  const hasFacsimile = !!selectedInscription?.facsimileImages.length;
-  const hasPhoto = !!selectedInscription?.images.length;
+  const plate = bundled && !selectedInscription ? extraPlate(selectedInscriptionId) : undefined;
+  const imagery = selectedInscription ?? plate;
+  const hasFacsimile = !!imagery?.facsimileImages.length;
+  const hasPhoto = !!imagery?.images.length;
   // Keep the preference for the next tablet when only one medium exists.
   const mode =
     imageMode === "off"
@@ -354,9 +370,7 @@ export default function CommentaryBrowser() {
                   query={query}
                   selected={doc.id === selectedId}
                   onClick={() => {
-                    setFace(
-                      members.get(doc.id)?.find((id) => id.toLowerCase() === requestedId) ?? "",
-                    );
+                    setFace(members.get(doc.id)?.find((id) => lookupId(id) === requestedId) ?? "");
                     setSelectedId(doc.id);
                   }}
                 />
@@ -404,14 +418,16 @@ export default function CommentaryBrowser() {
                 ← Back to results
               </button>
               <div className="cb-heading">
-                <h4>{selectedDoc.id}</h4>
+                <h4>{readingTitle(selectedDoc.id)}</h4>
                 {faces.length > 1 && (
                   <label>
-                    {/^(?:HT|KH)Wa\d+[,-]/.test(selectedDoc.id)
-                      ? "Nodule"
-                      : /^(?:KHWc|HTZd)/.test(selectedDoc.id)
-                        ? "Record"
-                        : "Face or fragment"}{" "}
+                    {info?.group
+                      ? "Record"
+                      : /^(?:HT|KH)Wa\d+[,-]/.test(selectedDoc.id)
+                        ? "Nodule"
+                        : /^(?:KHWc|HTZd)/.test(selectedDoc.id)
+                          ? "Record"
+                          : "Face or fragment"}{" "}
                     <select value={selectedInscriptionId} onChange={(e) => setFace(e.target.value)}>
                       {faces.map((id) => (
                         <option key={id} value={id}>
@@ -422,7 +438,7 @@ export default function CommentaryBrowser() {
                   </label>
                 )}
                 <span style={{ flex: 1 }} />
-                {selectedInscriptionId && (
+                {selectedInscription && (
                   <button
                     className="btn btn-outline"
                     onClick={() => showInscription(selectedInscriptionId)}
@@ -443,7 +459,38 @@ export default function CommentaryBrowser() {
                 </a>
               </div>
 
-              {selectedInscription ? (
+              {bundled && info?.note && <p className="cb-note">{info.note}</p>}
+              {info?.related && (
+                <div className="cb-related">
+                  <span>Related commentary</span>
+                  {info.related.map((id) => (
+                    <button
+                      className="btn btn-outline btn-sm"
+                      key={id}
+                      onClick={() => {
+                        setFace(selectedInscriptionId ?? "");
+                        setSelectedId(id);
+                      }}
+                    >
+                      {readingTitle(id)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {plate && (
+                <p className="cb-note">
+                  {plate.inventory} · Plates only. This nodule has no transcription in the loaded
+                  corpus.{" "}
+                  <a
+                    href={upstreamAsset("papers/GORILA-Vol2.pdf#page=74")}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    GORILA II, p. 12 ↗
+                  </a>
+                </p>
+              )}
+              {imagery ? (
                 <>
                   <ImageToggleRow
                     mode={mode}
@@ -456,17 +503,15 @@ export default function CommentaryBrowser() {
                       {(["facsimile", "photograph"] as const).map((kind) => {
                         if (mode !== "both" && mode !== kind) return null;
                         const isDrawing = kind === "facsimile";
-                        const files = isDrawing
-                          ? selectedInscription.facsimileImages
-                          : selectedInscription.images;
+                        const files = isDrawing ? imagery.facsimileImages : imagery.images;
                         return files.map((file, i) => {
                           const suffix = files.length > 1 ? " " + (i + 1) + "/" + files.length : "";
                           return (
                             <ImageThumb
-                              key={[selectedInscription.id, kind, file, i].join(":")}
+                              key={[imagery.id, kind, file, i].join(":")}
                               src={upstreamAsset(file)}
                               alt={
-                                selectedInscription.id +
+                                imagery.id +
                                 (isDrawing ? " facsimile drawing" : " photograph") +
                                 suffix
                               }
@@ -474,20 +519,18 @@ export default function CommentaryBrowser() {
                                 (isDrawing ? "Facsimile" : "Photograph") +
                                 suffix +
                                 " · " +
-                                selectedInscription.id
+                                imagery.id
                               }
                               onOpen={(src, alt, caption) => setLightbox({ src, alt, caption })}
                             />
                           );
                         });
                       })}
-                      {selectedInscription.imageRights && (
-                        <small>{selectedInscription.imageRights}</small>
-                      )}
+                      {imagery.imageRights && <small>{imagery.imageRights}</small>}
                     </div>
                   )}
                 </>
-              ) : (
+              ) : bundled && info?.note ? null : (
                 <p className="cb-note">
                   No matching inscription in the loaded corpus. The commentary is still available
                   below.
@@ -505,6 +548,13 @@ export default function CommentaryBrowser() {
                   <button className="btn btn-outline btn-sm" onClick={retry}>
                     Retry commentary
                   </button>
+                  <a
+                    href={import.meta.env.BASE_URL + "refresh.html"}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Check site and images ↗
+                  </a>
                 </div>
               )}
               {html !== undefined && html !== null && (
@@ -793,7 +843,7 @@ function DocRow({
       }}
     >
       <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-        <span style={{ flex: 1 }}>{doc.id}</span>
+        <span style={{ flex: 1 }}>{readingTitle(doc.id)}</span>
         {hits > 0 && (
           <span
             className="dim"

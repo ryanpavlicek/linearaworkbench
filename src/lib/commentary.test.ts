@@ -15,6 +15,7 @@ import {
   sanitizeLocalMirrorPath,
 } from "./helpers";
 import type { Inscription } from "./types";
+import { extraPlate, livestockNote, readingChoices, readingInfo } from "./youngerEntries";
 
 const root = resolve(__dirname, "..", "..");
 const upstreamRoot = resolve(root, "public", "upstream");
@@ -102,6 +103,61 @@ describe("commentary recovery", () => {
 });
 
 describe("bundled upstream asset integrity", () => {
+  it("accounts for the 21 exceptional readings without substituting adjacent objects", () => {
+    const corpus: Inscription[] = JSON.parse(readFileSync(corpusPath, "utf8"));
+    const { docs }: { docs: { id: string }[] } = JSON.parse(
+      readFileSync(resolve(root, "public/corpus/commentary-index.json"), "utf8"),
+    );
+    const map = buildCommentaryInscriptionMap(
+      corpus.map((ins) => ins.id),
+      docs,
+    );
+    expect(
+      docs
+        .filter((doc) => !map.has(doc.id))
+        .map((d) => d.id)
+        .sort(),
+    ).toEqual(["HTWa1071", "HTWa1072", "THEZb11", "noduli"]);
+    expect(map.get("2")).toEqual(["PH(?)31a", "PH(?)31b"]);
+    expect(map.get(livestockNote)).toEqual(["PH(?)31b", "PH(?)31a"]);
+    expect(map.get("16")).toEqual(["HT116a", "HT116b"]);
+    expect(map.get("IOZa10")).toEqual(["IOZb10"]);
+    expect(map.get("KH89")).toEqual(["KH79+89"]);
+    expect(map.get("PHWc52")).toEqual(["PHWa52"]);
+    expect(map.get("MAZbno.unknown")).toEqual(["MAZb15"]);
+    expect(map.get("HTWg3021")).toEqual(["HTWc3021"]);
+    for (const number of [1019, 1020, 1021, 1023, 1024]) {
+      expect(map.get("HTWe" + number)).toEqual(["HTWa" + number]);
+    }
+    expect(map.get("TypesofSupports")).toEqual(["APZa1", "APZa2"]);
+    expect(map.get("roundels")).toContain("KHWc2114");
+    expect(map.get("roundels")).not.toContain("KHWc2115");
+    expect(map.get("tablets")).toEqual(
+      expect.arrayContaining(["KH7b", "KH68+71", "KH79+89", "KH91"]),
+    );
+    expect(map.get("tablets")).not.toContain("KH92");
+    expect(map.get("nodules")).toHaveLength(20);
+    expect(map.get("nodules")?.every((id) => /^KHWa/.test(id))).toBe(true);
+    expect(readingInfo("16")?.site).toBe("HT");
+    expect(readingInfo(livestockNote)?.site).toBe("PH");
+    expect(buildCommentaryInscriptionMap(["PH(?)31a"]).has("2")).toBe(false);
+    for (const id of ["HTWa1071", "HTWa1072"]) {
+      const plate = extraPlate(id)!;
+      expect(readingChoices(id, [], true)).toEqual([id]);
+      expect(readingChoices(id, [], false)).toEqual([]);
+      expect(plate.inventory).toBe(id === "HTWa1071" ? "HM 454.9" : "HM 454.10");
+      for (const file of [...plate.images, ...plate.facsimileImages]) {
+        expect(file.startsWith("images/" + id + "-")).toBe(true);
+        expect(statSync(resolve(upstreamRoot, file)).size).toBeGreaterThan(1000);
+      }
+    }
+    expect(readingChoices("HTWa1070-1072", ["HTWa1070"], true)).toEqual([
+      "HTWa1070",
+      "HTWa1071",
+      "HTWa1072",
+    ]);
+  });
+
   it("distinguishes HT 154 records and links only the documented joint readings", () => {
     const corpus: Inscription[] = JSON.parse(readFileSync(corpusPath, "utf8"));
     const { docs }: { docs: { id: string }[] } = JSON.parse(

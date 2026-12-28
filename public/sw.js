@@ -31,13 +31,19 @@ function isCacheableBasic(res) {
   return Boolean(res && res.ok && (res.type === "basic" || res.type === "default"));
 }
 
+// Only Workbench app bundles use this name. Never touch research storage.
+const appCache = /^workbench-\d+\.\d+\.\d+-[0-9a-f]{8}$/;
+async function optionalCache(name) {
+  try { return await caches.open(name); } catch { return null; }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
 
       // Cache the shell document under SHELL so navigation offline fallback hits.
-      const shellRes = await fetch(SHELL, { cache: "no-cache" });
+      const shellRes = await fetch(SHELL, { cache: "reload" });
       if (!isCacheableBasic(shellRes)) {
         throw new Error(`precache: shell ${shellRes.status}`);
       }
@@ -72,13 +78,23 @@ self.addEventListener("install", (event) => {
           ),
         ),
       ];
-      await cache.addAll(urls.map((u) => new Request(u, { cache: "no-cache" })));
-    })(),
+      const requests = urls.map((u) => new Request(u, { cache: "no-cache" }));
+      try {
+        await cache.addAll(requests);
+      } catch (err) {
+        // A single unavailable font or chunk rejects the whole atomic batch.
+        // Keep working assets offline even when an optional file is missing.
+        if (err.name !== "QuotaExceededError") {
+          await Promise.allSettled(requests.map(req => cache.add(req)));
+        }
+      }
+    })().catch(() => {
+      // Even a browser without space for the shell must get the routing fix.
+    }).then(() => self.skipWaiting()),
   );
 });
 
-// Allow the client to opt into activating a waiting worker cleanly on reload,
-// avoiding mid-session chunk 404s for already-open tabs.
+// Also accept activation requests from the standalone recovery page.
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
@@ -88,13 +104,21 @@ self.addEventListener("message", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) {
-        if (key.startsWith("workbench-") && key !== CACHE) {
-          await caches.delete(key);
+      // Preserve one previous bundle so existing tabs can load their own
+      // content-hashed chunks after an update. Never force a tab to reload.
+      const names = await caches.keys().catch(() => []);
+      const old = names.filter(key => appCache.test(key) && key !== CACHE);
+      for (const key of old.slice(0, -1)) {
+        await caches.delete(key).catch(() => {});
+      }
+      for (const key of names) {
+        if (key.endsWith("-readings") && appCache.test(key.slice(0, -9)) && key !== CACHE + "-readings") {
+          await caches.delete(key).catch(() => {});
         }
       }
+    })().catch(() => {}).then(async () => {
       await self.clients.claim();
-    })(),
+    }),
   );
 });
 
@@ -115,16 +139,18 @@ self.addEventListener("fetch", (event) => {
   if (!url.search && /^upstream\/(?:images|commentary)\/.+\.(?:jpe?g|png|webp|html?)$/i.test(relPath)) {
     // A blocked/full CacheStorage must never prevent a network read. Return
     // the response immediately and keep the worker alive for optional writes.
-    const reading = fetch(req).catch(() => null);
+    const reading = fetch(req, { cache: "no-cache" }).catch(() => null);
     const usable = res => isCacheableBasic(res) && !res.redirected &&
       (/\.html?$/i.test(relPath) ? /^text\/html/i : /^image\//i)
         .test(res.headers.get("content-type") || "");
-    const store = Promise.resolve().then(() => caches.open(CACHE + "-readings")).catch(() => null);
+    const store = optionalCache(CACHE + "-readings");
     event.respondWith(reading.then(async res => {
       if (usable(res)) return res;
       const cache = await store;
       const saved = await cache?.match(req).catch(() => null);
-      return usable(saved) ? saved : res ?? Response.error();
+      if (usable(saved)) return saved;
+      // An HTML fallback at an image URL must never boot the Workbench.
+      return res && !res.ok ? res : Response.error();
     }));
     event.waitUntil(reading.then(async res => {
       if (!usable(res) || /no-store|private/i.test(res.headers.get("cache-control") || "")) return;
@@ -138,20 +164,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation: network-first, updating the normalized SHELL entry on HTML success.
+  // Only app entry points can ever use the offline homepage. In particular
+  // opening a JPEG, PDF, HTML reading or recovery page is also a navigation.
   if (req.mode === "navigate") {
+    if (relPath !== "" && relPath !== "index.html") return;
     event.respondWith(
       (async () => {
-        const cache = await caches.open(CACHE);
+        const cache = await optionalCache(CACHE);
         try {
-          const res = await fetch(req);
+          const res = await fetch(req, { cache: "reload" });
           const ct = res.headers.get("content-type") || "";
           if (isCacheableBasic(res) && ct.includes("text/html")) {
-            await cache.put(SHELL, res.clone());
+            // A failed write must never replace a fresh response with stale HTML.
+            await cache?.put(SHELL, res.clone()).catch(() => {});
           }
           return res;
         } catch {
-          const hit = await cache.match(SHELL);
+          const hit = await cache?.match(SHELL).catch(() => null);
           return hit ?? Response.error();
         }
       })(),
@@ -170,13 +199,17 @@ self.addEventListener("fetch", (event) => {
     const cleanKey = new Request(url.origin + url.pathname);
     event.respondWith(
       (async () => {
-        const cache = await caches.open(CACHE);
-        const hit = await cache.match(cleanKey);
+        const cache = await optionalCache(CACHE);
+        const hit = await cache?.match(cleanKey).catch(() => null);
         if (hit) return hit;
+        if (relPath.startsWith("assets/") && cache) {
+          const previous = await caches.match(cleanKey).catch(() => null);
+          if (previous) return previous;
+        }
         try {
           const res = await fetch(req);
           if (isCacheableBasic(res)) {
-            await cache.put(cleanKey, res.clone());
+            await cache?.put(cleanKey, res.clone()).catch(() => {});
           }
           return res;
         } catch {
@@ -192,12 +225,12 @@ self.addEventListener("fetch", (event) => {
     const cleanKey = new Request(url.origin + url.pathname);
     event.respondWith(
       (async () => {
-        const cache = await caches.open(CACHE);
-        const hit = await cache.match(cleanKey);
+        const cache = await optionalCache(CACHE);
+        const hit = await cache?.match(cleanKey).catch(() => null);
         const refresh = fetch(req)
           .then(async (res) => {
             if (isCacheableBasic(res)) {
-              await cache.put(cleanKey, res.clone());
+              await cache?.put(cleanKey, res.clone()).catch(() => {});
             }
             return res;
           })

@@ -105,6 +105,8 @@ function swVersionPlugin(): Plugin {
         .replaceAll("__WORKBENCH_VERSION__", `${version}-${hash}`)
         .replaceAll("__PRECACHE_ASSETS__", JSON.stringify(assetFiles));
       writeFileSync(swPath, stamped);
+      const refresh = resolve(process.cwd(), "dist", "refresh.html");
+      writeFileSync(refresh, readFileSync(refresh, "utf8").replace("__WORKBENCH_VERSION__", `${version}-${hash}`));
     },
   };
 }

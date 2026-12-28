@@ -1,6 +1,7 @@
 import { canonicalCommentaryId, commentaryUrl } from "../lib/helpers";
 import { retryInlineImage, useCommentaryHtml } from "./useCommentaryHtml";
-import { YOUNGER_ACADEMIA_URL } from "../lib/commentary";
+import { commentaryFileUrl, YOUNGER_ACADEMIA_URL } from "../lib/commentary";
+import { readingInfo, readingTitle } from "../lib/youngerEntries";
 
 // Inline renderer for the bundled per-inscription commentary HTML (originally
 // from John Younger's KU site, mirrored via mwenge/lineara.xyz, served from
@@ -26,6 +27,7 @@ export function CommentaryPanel({ inscriptionId }: { inscriptionId: string }) {
   const canonical = canonicalCommentaryId(inscriptionId);
   const url = commentaryUrl(inscriptionId);
   const filename = decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
+  const info = readingInfo(filename.slice(0, -5));
   const { html, retry } = useCommentaryHtml(url);
 
   return (
@@ -79,6 +81,22 @@ export function CommentaryPanel({ inscriptionId }: { inscriptionId: string }) {
         </a>
       </div>
 
+      {info?.related && (
+        <p className="dim" style={{ fontSize: 12, marginBottom: 10 }}>
+          Related commentary
+          {info.related.map((id) => (
+            <a
+              key={id}
+              href={commentaryFileUrl(id + ".html")}
+              style={{ marginLeft: 10 }}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {readingTitle(id)} ↗
+            </a>
+          ))}
+        </p>
+      )}
       {html === undefined && (
         <div className="dim" style={{ fontSize: 12 }}>
           Loading commentary…

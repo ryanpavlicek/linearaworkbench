@@ -65,6 +65,11 @@ if (!existsSync(corpusPath)) {
 }
 
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8"));
+// GORILA II, p. 12. These files are in the same pinned upstream mirror
+// but have no transcription rows. Fetch them for the commentary only.
+const platesOnly = ["HTWa1071", "HTWa1072"].map(id => ({
+  id, facsimileImages: [`images/${id}-Facsimile.jpg`], images: [`images/${id}-Inscription.jpg`],
+}));
 
 // ─── Build job list ───────────────────────────────────────────────────
 // Each job: { url, dest, label }
@@ -73,7 +78,7 @@ const imageSet = new Set();
 const paperSet = new Set();
 const commentarySet = new Set();
 
-for (const ins of corpus) {
+for (const ins of [...corpus, ...platesOnly]) {
   // Commentary — one HTML per parent tablet (sides/fragments share)
   const canonicalId = canonicalCommentaryId(ins.id);
   const localId = sanitizeLocalMirrorPath(canonicalId);

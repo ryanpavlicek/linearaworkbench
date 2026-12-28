@@ -51,6 +51,67 @@ test("every workspace is discoverable and Python opens its own tab", async ({ pa
   await expect(page.locator(".commentary-panel")).toContainText("HT 13");
 });
 
+test("archive titles, plate-only nodules, group choices and unmatched readings remain distinct", async ({
+  page,
+}) => {
+  await openCommentary(page, "16");
+  await checkPlates(page, "HT116a");
+  await expect(page.locator(".cb-heading")).toContainText("HT 116");
+  const open = (id: string) => page.locator('main [data-doc="' + id + '"]').click();
+  await open("HTWa1071");
+  await checkPlates(page, "HTWa1071");
+  await expect(page.getByText(/HM 454\.9 · Plates/)).toBeVisible();
+  await expect(page.locator(".cb-heading button")).toHaveCount(0);
+  await open("HTWa1070-1072");
+  await page.getByRole("combobox", { name: "Nodule" }).selectOption("HTWa1072");
+  await checkPlates(page, "HTWa1072");
+  await open("nodules");
+  await page.getByRole("combobox", { name: "Record" }).selectOption("KHWa1020");
+  await checkPlates(page, "KHWa1020");
+  await open("THEZb11");
+  await expect(page.locator(".cb-note")).toContainText("trench 64A");
+  await expect(page.locator(".cb-plates img")).toHaveCount(0);
+  await expect(page.locator(".commentary-panel")).toContainText("House of the Ladies");
+  await page.getByLabel("Search commentary").fill("PH 31b");
+  const first = page.locator("main button[data-doc]").first();
+  await expect(first).toHaveAttribute("data-doc", "PH(_)31");
+  await first.click();
+  await checkPlates(page, "PH(?)31b");
+});
+
+test("a full shell cache cannot replace a live page or direct image with stale HTML", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.serviceWorkers()[0].evaluate(async () => {
+    const key = (await caches.keys()).find(
+      (k) => /^workbench-\d/.test(k) && !k.endsWith("-readings"),
+    )!;
+    const store = await caches.open(key);
+    await store.put(
+      new URL("./", location.href).href,
+      new Response("<title>Obsolete</title>", { headers: { "Content-Type": "text/html" } }),
+    );
+    Cache.prototype.put = async () => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+  });
+  await page.reload();
+  await expect(page.locator(".home-intro")).toBeVisible();
+  const direct = await page.goto("/upstream/images/ARKH2-Inscription.jpg");
+  expect(direct?.headers()["content-type"]).toContain("image/jpeg");
+  await expect(page.locator("img")).toHaveCount(1);
+  await page.goto("/refresh.html");
+  await expect(page.locator("#result")).toContainText("Both images");
+  await expect(page.locator("#update")).toContainText("checked for updates");
+  await page.locator("#open").click();
+  await page.locator('main [data-doc="ARKH2"]').click();
+  await checkPlates(page, "ARKH2");
+});
+
 test("ARKH2 loads through the service worker even when opening the readings cache fails", async ({
   page,
   context,
