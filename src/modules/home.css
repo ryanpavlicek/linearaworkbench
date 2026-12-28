@@ -13,6 +13,32 @@
   border-radius: var(--r-lg);
   padding: clamp(22px, 3.4cqi, 46px);
 }
+.home-publication {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  width: 100%;
+  margin-block: 18px;
+  padding: 20px clamp(16px, 3cqi, 32px);
+  border-block: 1px solid var(--border-strong);
+  text-align: left;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+.home-publication strong {
+  display: block;
+  margin: 5px 0;
+  color: var(--text);
+  font: 600 clamp(24px, 3cqi, 32px)/1.1 var(--serif);
+}
+.home-publication svg {
+  color: var(--ac);
+  flex: none;
+}
+.home-publication:hover {
+  background: var(--surface-1);
+}
 .home-eyebrow {
   font: 600 11px var(--sans);
   color: var(--ac);

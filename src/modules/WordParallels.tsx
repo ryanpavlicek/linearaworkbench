@@ -87,7 +87,8 @@ export default function WordParallels() {
   return <div className="panel wp">
     <h2>Word parallels</h2>
     <p className="panel-desc">Find texts that share spellings even when their order changes.
-      Each distinct word counts once per {grouped ? "object" : "record"}. A match is a lead for inspection.</p>
+      Each distinct word counts once per {grouped ? "object" : "record"}. A match is a lead for inspection.{" "}
+      <button className="wp-demo-link" onClick={() => openModule("publications")}>Try the HT 9 and HT 122 experiment</button></p>
 
     <div className="wp-controls">
       <label>Find by ID or word

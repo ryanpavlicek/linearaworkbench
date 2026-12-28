@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Retrieving parallels among Linear A tablets · Technical Report No. 1 · Linear A Research Workbench</title>
+<meta name="description" content="How much does ranking help after a shared spelling narrows the search? A reproducible comparison of 348 Linear A objects, including HT 9 and HT 122.">
+<meta name="author" content="Ryan Pavlicek">
+<meta name="citation_author" content="Pavlicek, Ryan">
+<meta name="citation_title" content="Retrieving parallels among Linear A tablets. Candidate selection and ranking in the Linear A Research Workbench">
+<meta name="citation_publication_date" content="2026/12/28">
+<meta name="citation_technical_report_number" content="1">
+<meta name="citation_technical_report_institution" content="Linear A Research Workbench">
+<meta name="citation_pdf_url" content="https://linearaworkbench.xyz/research/technical-report-1/report.pdf">
+<link rel="canonical" href="https://linearaworkbench.xyz/research/technical-report-1/">
+<link rel="alternate" type="application/pdf" href="report.pdf">
+<link rel="icon" href="../../icons/favicon-32.png">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>*{box-sizing:border-box}
+:root{--paper:#fffdf8;--ink:#271f19;--soft:#655c50;--accent:#93431d;--rule:#dcd3c6;--tint:#f5efe5;--book:"Crimson Pro",Georgia,serif;--ui:Inter,system-ui,sans-serif}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.55 var(--ui)}
+a{color:var(--accent);text-underline-offset:.2em;text-decoration-thickness:1px;overflow-wrap:anywhere}
+a:hover{color:var(--ink)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;top:-60px;background:var(--paper);padding:.6em}
+.skip:focus{top:2px}
+main,header>div,footer>div{width:min(92%,1060px);margin:auto}
+header>div,footer>div{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 0;font:500 14px/1.4 var(--ui)}
+header{border-bottom:1px solid var(--rule)}
+header a:first-child{font:600 20px var(--book);text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:12px}
+.logo{background:var(--accent);color:var(--paper);font:19px "Noto Sans Linear A",sans-serif;padding:5px 9px;border-radius:7px}
+.title{padding:clamp(34px,5vw,64px) 0 32px;border-bottom:1px solid var(--rule)}
+.series,nav strong{font:600 12px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.series span,.byline span{margin:0 .55em}
+h1,h2,h3,p{margin:0}
+h1{font:600 clamp(41px,6vw,72px)/.99 var(--book);max-width:25ch;letter-spacing:-.034em;margin:.28em 0 .26em;text-wrap:balance}
+.subtitle{font:italic clamp(23px,3vw,32px)/1.17 var(--book);color:var(--soft)}
+.byline{margin-top:1.35rem;font-size:15px}
+.byline time{color:var(--soft)}
+.actions{margin-top:1.65rem;display:flex;gap:8px;flex-wrap:wrap}
+.actions a{padding:10px 15px;border:1px solid var(--rule);border-radius:5px;text-decoration:none;font:600 14px/1.4 var(--ui)}
+.actions a:first-child{color:var(--paper);background:var(--accent);border-color:var(--accent)}
+.actions a:hover{border-color:var(--accent);text-decoration:underline}
+.actions small{font-weight:400;margin-left:4px}
+.reading{display:grid;grid-template-columns:196px minmax(0,730px);column-gap:clamp(34px,6vw,88px);margin:42px 0 70px}
+nav{display:grid;align-self:start;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;border-left:2px solid var(--rule);padding-left:18px}
+nav strong{padding-bottom:11px}
+nav a{color:var(--soft);font-size:14px;text-decoration:none;padding:6px 0}
+nav a:last-child{margin-top:.7rem;color:var(--accent)}
+nav a:hover{text-decoration:underline}
+article{font:400 clamp(20px,2.3vw,23px)/1.52 var(--book);min-width:0;overflow-wrap:anywhere}
+article p{margin:0 0 .85em}
+h2,h3{font-weight:600;line-height:1.12;letter-spacing:-.018em;margin:1.35em 0 .55em;scroll-margin-top:1.4rem;text-wrap:balance}
+h2{font-size:1.56em}
+h2:first-child{margin-top:0}
+h3{font-size:1.14em;font-style:italic}
+#abstract+p{font-size:.96em}
+#introduction,#contributions{border-top:1px solid var(--rule);padding-top:1.1em}
+.note,figcaption,.experiment{font:400 15px/1.6 var(--ui);color:var(--soft)}
+.experiment{display:inline-block;color:var(--accent);margin-bottom:1.1em;font-weight:600}
+.grid,figure{margin:1.35em 0 .75em;overflow:auto}
+table{border-collapse:collapse;width:100%;font:400 15px/1.45 var(--ui);font-variant-numeric:tabular-nums;color:var(--ink)}
+caption{padding-bottom:.7em;font:500 19px/1.3 var(--book);text-align:left}
+th,td{padding:.6em .7em;text-align:center;border-bottom:1px solid var(--rule);vertical-align:top}
+tr>*:first-child,.grid[aria-label="Table 1"] td{text-align:left}
+th{font-weight:600}
+thead th{background:var(--tint)}
+.grid table{min-width:31rem;overflow-wrap:normal}
+figure table{border-top:1px solid var(--rule);background:var(--tint)}
+figure td,figure th{padding:.85em .28em;vertical-align:middle;font-size:clamp(11px,1.8vw,15px);white-space:nowrap}
+figure th{padding-left:.6em}
+.glyph{display:block;font:clamp(19px,4vw,33px)/1.55 "Noto Sans Linear A",sans-serif}
+figcaption{margin-top:.85em}
+.equation{margin:1.3em 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.equation svg{width:82%;height:auto;margin:auto;fill:var(--ink)}
+.equation svg path{fill:var(--ink)}
+.equation span{font-size:18px}
+.reference{font-size:.92em;padding-left:1.3em;text-indent:-1.3em}
+aside{padding:1.2em;margin-top:2em;background:var(--tint);border-left:3px solid var(--accent);font-size:.93em;scroll-margin-top:1.4rem}
+aside p:last-child{font:500 14px var(--ui);margin-bottom:0}
+footer{color:var(--soft);border-top:1px solid var(--rule)}
+@media(max-width:870px){
+.reading{display:block;margin:20px auto 48px;max-width:730px}
+nav{position:static;display:flex;flex-wrap:wrap;gap:5px 16px;max-height:none;padding:0 0 18px;border:0;border-bottom:1px solid var(--rule);margin-bottom:28px}
+nav strong,nav a:last-child{display:none}
+nav a{padding:4px 0;text-decoration:underline}
+}
+@media(max-width:550px){
+header>div{gap:6px}
+header a:first-child{font-size:18px}
+header a:last-child{font-size:13px}
+.series{font-size:10px}
+.title{padding:27px 0 20px}
+.actions a{padding:9px 10px;font-size:13px}
+figure{margin-inline:-1.5vw}
+figure small{display:block}
+.grid{margin-right:-3vw;padding-right:1px}
+.grid table{min-width:0;table-layout:auto;font-size:12px;line-height:1.3}
+.grid th,.grid td{padding:8px 4px}
+.grid th{hyphens:auto}
+.equation svg{width:90%}
+}
+@media(max-width:360px){
+.grid[aria-label="Table 3"] :is(th,td){padding-inline:2px;font-size:11px}
+}
+@media(prefers-color-scheme:dark){
+:root{--paper:#171411;--ink:#f0ebe3;--soft:#c9bfb0;--accent:#ea9666;--rule:#473d32;--tint:#251f1b}
+}
+@media print{
+:root{--paper:#fff;--ink:#111;--soft:#333;--accent:#222;--rule:#999;--tint:#eee}
+header,nav,.experiment,.actions,footer,.skip{display:none}
+main{width:100%}.title{padding:0 0 1em}.reading{display:block;margin:1em auto}h1{font-size:32pt}article{font-size:12pt}
+.grid,figure,table,.equation,aside{break-inside:avoid;overflow:visible}h2,h3{break-after:avoid}
+}
+</style>
+</head><body id="top">
+<a class="skip" href="#abstract">Skip to article</a>
+<header><div><a href="../../#/m/home"><span class="logo" aria-hidden="true">𐘂</span>Linear A Research Workbench</a>
+<a href="../../#/m/publications">Research &amp; Publications</a></div></header>
+<main>
+<div class="title">
+<div class="series">Technical Report No. 1 <span>·</span> Research methods</div>
+<h1>Retrieving parallels among Linear A tablets</h1>
+<p class="subtitle">Candidate selection and ranking in the Linear A Research Workbench</p>
+<p class="byline"><strong>Ryan Pavlicek</strong> <span>·</span> <time datetime="2026-12-28">28 December 2026</time></p>
+<div class="actions"><a href="report.pdf">Read PDF <small>9 pages</small></a>
+<a href="../../#/m/publications">Try the demonstration</a>
+<a href="reproduce.zip" download>Reproducibility package <small>ZIP</small></a>
+<a href="#cite">Cite</a></div>
+</div>
+<div class="reading">
+<nav aria-label="Report contents"><strong>Contents</strong><a href="#abstract">Abstract</a><a href="#introduction">Introduction</a><a href="#design">Research design</a><a href="#methods">Methods</a><a href="#results">Results</a><a href="#comparison">HT 9 and HT 122</a><a href="#discussion">Discussion</a><a href="#conclusion">Conclusion</a><a href="#data">Data and code</a><a href="#contributions">Contributions</a><a href="#references">References</a><a href="#cite">Citation</a><a href="#top">Back to top ↑</a></nav>
+<article>
+<h2 id="abstract">Abstract</h2>
+<p>Linear A, a script used in Bronze Age Crete, remains undeciphered. Recurring sign groups on administrative tablets nevertheless allow readers to compare accounts. A search system must decide which tablets are eligible for comparison and which to show first. How much does ranking contribute once a search has narrowed the field? This study evaluates those decisions separately in the Linear A Research Workbench, using 437 records grouped into 348 objects. In a masked retrospective test, three searches based on sequences of counted entries recovered none of 26 cited parallels. Only one reference linked two objects with eligible sequences. A subsequent search used exact multi-sign spellings to retrieve members of a published group of eleven objects. A rarity-weighted cosine score placed at least one other member in the first five results for ten queries. A retrospective calculation showed that choosing five candidates at random from those sharing a spelling would yield 9.99 successful queries on average. Counting distinct shared spellings recovered more group members than cosine did, with mean recall of 26.6% versus 20.0% after averaging over ties. The comparison of HT 9 and HT 122 shows how a word omitted from the match changes the interpretation of the sequence. In this group, selected for recurring vocabulary, a high hit rate reveals little about ranking quality.</p>
+<p class="note"><i>Keywords</i>    Linear A, computational epigraphy, information retrieval, Haghia Triada</p>
+<h2 id="introduction">1   Introduction</h2>
+<p>A reader comparing a list on a Linear A tablet with other accounts can begin by looking up a distinctive sequence of signs. This works well when the reader knows which sequence matters. It is less helpful when several entries recur elsewhere, in different combinations and in a different order. The reader needs a short list of passages to compare with the original.</p>
+<p>Consider two clay tablets from Haghia Triada in southern Crete, conventionally designated HT 9 and HT 122. Three spellings occur on both faces of HT 9 and together on one face of HT 122. A search for the whole sequence in the same order would miss the comparison. A search on either of two individual spellings would find it immediately. Whether a whole-tablet search is useful depends in part on what the reader already knows.</p>
+<p>Shared vocabulary has long served to group Linear A tablets (Nakassis and Pluta 2003). Here the question is how well a reader can recover a known comparison from a single starting point. A missed parallel may be impossible to retrieve under the extraction rules, while a successful search may owe much to how few candidates remain. Reporting the size and composition of the candidate pool makes it possible to distinguish these effects from the contribution of ranking.</p>
+<p>Two sources provide different tests. A commentary identifies specific passages that an editor compared. A published table identifies a group of tablets with recurring vocabulary. The second test gives credit for retrieving a member even when no passage links it to the query.</p>
+<h2 id="design">2   Related work and research design</h2>
+<h3>2.1   Comparing documents in an undeciphered script</h3>
+<p>A comparison of Linear A documents can rest on visible correspondences in signs, quantities and layout. The conventional transcriptions allow an editor to identify a recurring group without knowing how its writer pronounced it. In the following analysis, a <i>word</i> is a multi-sign token in the digital edition. A matching spelling alone cannot establish a lexical boundary, a shared referent or a translation.</p>
+<p>Earlier work provides both the motivation and a standard of comparison. Tomas (2001) drew attention to the sequence of five counted labels on HT 114a and HT 121. Nakassis and Pluta (2003, 340–341) used counts of shared words to construct a spatial representation of tablet similarities. They specifically discussed vocabulary linking a group that includes HT 9, HT 17 and HT 19 with the first face of HT 122. Davis and Valério (2020, 27–28) examined recurrent forms in a proposed cyclical order. These precedents establish the relevance of the example independently of the present software.</p>
+<p>The lineara.xyz explorer already lets a reader sort inscriptions by edit distance (mwenge, n.d.). The Word parallels module adds a different operation. It pools linked faces, ranks objects on exact spelling overlap and shows where each shared form occurs. The reader can exclude a form throughout the corpus and repeat the search. The experiment evaluates the selection and ranking steps separately. It does not compare the usability of the two interfaces.</p>
+<h3>2.2   Material and units of analysis</h3>
+<p>The tablet subset of the Linear A Research Workbench 3.4.0 contains 437 records. The bundled concordance associates these records with 348 objects, including catalogued joins (Pavlicek 2026). A record can describe one face of a tablet. The letters <i>a</i> and <i>b</i> distinguish faces. Each query excludes its own object and considers the other 347. Pooling faces prevents the reverse of a tablet from being counted as a successful return for its front.</p>
+<p>The interface displays all candidates tied at the fifth position. Its export preserves the full ranking of positive scores and the first and last positions of each tie. A reader may see more than five objects on screen. The evaluation assigns at most five places.</p>
+<p>The study began with counted entries and a reference set drawn from archived commentary. The word method was developed after the outcome of that test was known. Table 1 distinguishes the questions asked at each stage. The final stage uses rankings that were already fixed when the comparison was devised.</p>
+<div class="grid" tabindex="0" role="region" aria-label="Table 1"><table><caption>Table 1. Sequence of analyses and the evidence available at each stage.</caption><thead><tr><th scope="col">Stage</th><th scope="col">Reference material</th><th scope="col">Question</th></tr></thead><tbody><tr><th scope="row">Masked test</th><td>26 directed references</td><td>Do ordered entries recover cited lists?</td></tr><tr><th scope="row">Development</th><td>The same 26 references</td><td>Which misses can shared words recover?</td></tr><tr><th scope="row">Follow-up</th><td>11 objects in a published group</td><td>Does a query retrieve other members?</td></tr><tr><th scope="row">Retrospective audit</th><td>Same group and candidate sets</td><td>What does ranking add after filtering?</td></tr></tbody></table></div>
+<h2 id="methods">3   Methods</h2>
+<h3>3.1   Reference construction and masking</h3>
+<p>The primary test used the earlier University of Kansas version of John G. Younger’s commentary, as archived with the Workbench (Younger, n.d.). All queries were scored before references were extracted from 312 matched commentary files. An explicit reference to another tablet established a directed link from the citing object to the cited one. Repeated mentions within a source counted once. The parser required an explicit site prefix and left implicit ranges unexpanded. A missing citation left the relevance of the pair unknown.</p>
+<p>One AI analyst reviewed shuffled excerpts with matched object identifiers replaced by role labels and the rankings hidden. After nine excerpts, the parser was modified to recognize a line number following a face letter. This added one candidate. The excerpts were reshuffled and the classifications fixed before the identifiers and scores were joined. The analyst had previously encountered some examples and could recognize passages from their content. The protocol was recorded locally. There was no external registration or second reader.</p>
+<p>References qualified if the passage linked multiple entries through duplication, distribution, transaction or organization. A comment on a single shared sign or quantity was insufficient. The review identified 30 comparisons of lists or accounts, 121 other relationships, seven uncertain links and 18 rejected or spurious references. A prespecified rule set aside pairs for which both objects belonged to a list of 43 previously studied objects. All objects remained in the search pool. The resulting 26 references came from 20 queries and described 19 unordered pairs in ten connected groups.</p>
+<h3>3.2   Two representations of a tablet</h3>
+<p>The first representation retained sequences of two or more counted entries on the same face. An entry required an eligible non-hyphenated label immediately before a quantity. Totals, major dividers and flagged damage or uncertainty interrupted sequences. Each object pair received its best score across all pairs of runs. Runs never crossed a face boundary. The ordered score took the length of the longest contiguous match between two runs. The inventory score maximized the number of shared labels, counting repetitions up to their smaller multiplicity. A third method looked up the least frequent recurring query label. Ties in frequency were resolved by first occurrence.</p>
+<p>The second representation retained exact hyphenated spellings containing a letter or asterisk. Uppercase Latin letters, digits, subscript digits, hyphens and asterisks were permitted. The four accounting forms KU-RO, KI-RO, KU-RA and PO-TO-KU-RO were excluded. Each spelling counted once per object. The resulting set for an object <i>q</i> is denoted by <i>W</i><sub>q</sub>. A candidate <i>t</i> must share at least one spelling with <i>q</i>.</p>
+<p>One ranking counts the distinct spellings in the intersection. The second uses cosine similarity with binary term presence and inverse document frequency (Manning, Raghavan and Schütze 2008, ch. 6). The third looks up only the rarest query spelling attested on another object, again taking the first occurrence in a tie. All objects containing that spelling tie for first place. The search returns nothing if no eligible spelling recurs.</p>
+<p>For a spelling <i>w</i> attested on <i>d</i><sub>w</sub> objects, the weight is the natural logarithm of the ratio 348 / <i>d</i><sub>w</sub>. The count of 348 includes objects with no eligible spellings. In the expression below, <i>x</i><sub>qw</sub> is zero when the spelling is absent from object <i>q</i>.</p>
+<div class="equation" role="img" aria-label="Equation 1. A spelling present in the query has weight log of 348 divided by its object frequency. The score is the dot product divided by both vector lengths."><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="207pt" height="28pt" viewBox="0 0 207 28" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <defs>
+ </defs>
+ <g id="eq1-figure_1">
+  <g id="eq1-text_1">
+   <!-- $x_{qw}=\mathbf{1}_{\{w\in W_q\}}\log(348/d_w),\qquad s(q,t)=\frac{\sum_w x_{qw}x_{tw}}{\sqrt{\sum_w x_{qw}^{2}}\,\sqrt{\sum_w x_{tw}^{2}}}.$ -->
+   <g transform="translate(0 15) scale(0.1 -0.1)">
+    <defs>
+     <path id="eq1-STIXGeneral-Italic-78" d="M 1555 2272 L 1632 1907 Q 1971 2426 2179 2624 Q 2387 2822 2598 2822 Q 2714 2822 2787 2755 Q 2861 2688 2861 2585 Q 2861 2483 2800 2419 Q 2739 2355 2643 2355 Q 2586 2355 2490 2409 Q 2394 2464 2310 2464 Q 2125 2464 1683 1690 Q 1683 1606 1734 1402 L 1939 544 Q 2003 282 2131 282 Q 2234 282 2432 538 Q 2451 563 2476 598 Q 2502 634 2521 662 Q 2541 691 2566 717 L 2662 659 Q 2387 230 2227 80 Q 2067 -70 1882 -70 Q 1728 -70 1645 26 Q 1562 122 1504 365 L 1318 1126 L 755 365 Q 557 96 432 13 Q 307 -70 147 -70 Q 0 -70 -86 0 Q -173 70 -173 198 Q -173 294 -112 361 Q -51 429 45 429 Q 122 429 250 358 Q 346 301 416 301 Q 525 301 742 614 L 1267 1357 L 1088 2150 Q 1024 2432 969 2509 Q 915 2586 794 2586 Q 717 2586 544 2541 L 429 2509 L 410 2611 L 480 2637 Q 992 2822 1229 2822 Q 1350 2822 1420 2707 Q 1491 2592 1555 2272 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Italic-71" d="M 3098 2739 L 2042 -966 Q 2029 -1018 2029 -1037 Q 2029 -1235 2394 -1235 L 2490 -1235 L 2490 -1338 L 973 -1338 L 973 -1235 Q 1267 -1216 1382 -1139 Q 1498 -1062 1555 -877 L 2131 979 Q 1754 378 1466 154 Q 1178 -70 800 -70 Q 499 -70 329 128 Q 160 326 160 672 Q 160 1165 445 1670 Q 730 2176 1168 2499 Q 1606 2822 2035 2822 Q 2438 2822 2528 2426 L 2630 2739 L 3098 2739 z M 2432 2298 Q 2432 2458 2323 2570 Q 2214 2682 2054 2682 Q 1792 2682 1459 2368 Q 1133 2054 921 1606 Q 710 1158 710 762 Q 710 269 1050 269 Q 1312 269 1574 499 Q 1901 781 2166 1341 Q 2432 1901 2432 2298 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Italic-77" d="M 2579 2726 L 2784 474 Q 3418 1261 3629 1597 Q 3840 1933 3840 2138 Q 3840 2227 3699 2362 Q 3565 2490 3565 2624 Q 3565 2701 3638 2761 Q 3712 2822 3814 2822 Q 3955 2822 4051 2720 Q 4147 2618 4147 2464 Q 4147 1882 2790 230 L 2733 160 Q 2509 -115 2445 -115 Q 2394 -115 2374 109 L 2189 2093 L 1619 1120 Q 1472 877 1267 486 Q 954 -115 858 -115 Q 813 -115 800 -57 Q 787 0 774 186 L 749 768 Q 698 1818 576 2317 Q 531 2490 476 2538 Q 422 2586 275 2586 L 96 2586 L 96 2669 Q 602 2752 704 2778 Q 736 2784 777 2797 Q 819 2810 844 2816 Q 870 2822 890 2822 Q 941 2822 960 2790 Q 979 2758 1011 2605 Q 1171 1837 1216 806 L 2445 2752 Q 2483 2816 2528 2816 Q 2579 2816 2579 2726 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-3d" d="M 4077 2048 L 307 2048 L 307 2470 L 4077 2470 L 4077 2048 z M 4077 768 L 307 768 L 307 1190 L 4077 1190 L 4077 768 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Bold-31" d="M 2822 0 L 435 0 L 435 154 Q 909 160 1049 285 Q 1190 410 1190 826 L 1190 3245 Q 1190 3693 960 3693 Q 806 3693 544 3590 L 416 3539 L 416 3706 L 2022 4403 L 2138 4403 L 2138 755 Q 2138 390 2262 275 Q 2387 160 2822 154 L 2822 0 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-7b" d="M 2240 -1088 L 2240 -1158 Q 1702 -1152 1466 -998 Q 1184 -819 1184 -262 L 1184 870 Q 1184 1203 1072 1350 Q 960 1498 640 1600 Q 960 1696 1072 1843 Q 1184 1990 1184 2323 L 1184 3462 Q 1184 4019 1466 4192 Q 1709 4346 2240 4352 L 2240 4282 Q 1907 4198 1782 4025 Q 1658 3853 1658 3494 L 1658 2419 Q 1658 2022 1536 1856 Q 1414 1690 1056 1594 Q 1414 1504 1536 1337 Q 1658 1171 1658 774 L 1658 -301 Q 1658 -659 1782 -832 Q 1907 -1005 2240 -1088 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-2208" d="M 4000 -173 L 2138 -173 Q 1382 -173 883 355 Q 384 883 384 1612 Q 384 2342 877 2870 Q 1370 3398 2118 3398 L 4000 3398 L 4000 2976 L 2144 2976 Q 1664 2976 1286 2633 Q 909 2291 826 1824 L 4000 1824 L 4000 1402 L 819 1402 Q 902 934 1280 592 Q 1658 250 2138 250 L 4000 250 L 4000 -173 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Italic-57" d="M 5798 4179 L 5798 4077 Q 5613 4019 5526 3936 Q 5440 3853 5306 3597 L 3379 -115 L 3251 -115 L 2931 2784 L 2899 2784 L 1478 -115 L 1357 -115 L 966 3174 Q 915 3622 883 3766 Q 851 3910 781 3981 Q 717 4045 454 4077 L 454 4179 L 1958 4179 L 1958 4077 Q 1696 4051 1597 3987 Q 1498 3923 1498 3750 Q 1498 3667 1504 3622 L 1786 1037 L 2886 3264 L 2835 3680 Q 2810 3923 2723 3993 Q 2637 4064 2355 4077 L 2355 4179 L 3866 4179 L 3866 4077 Q 3616 4051 3523 3987 Q 3430 3923 3430 3770 Q 3430 3750 3436 3715 Q 3443 3680 3443 3674 L 3699 1037 L 4902 3373 Q 5050 3654 5050 3808 Q 5050 4070 4621 4077 L 4621 4179 L 5798 4179 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-7d" d="M 1888 3456 L 1888 2323 Q 1888 1990 2000 1843 Q 2112 1696 2432 1600 Q 2112 1498 2000 1350 Q 1888 1203 1888 870 L 1888 -269 Q 1888 -826 1606 -998 Q 1363 -1152 832 -1158 L 832 -1088 Q 1165 -1005 1289 -832 Q 1414 -659 1414 -301 L 1414 774 Q 1414 1171 1536 1337 Q 1658 1504 2016 1600 Q 1658 1690 1536 1853 Q 1414 2016 1414 2419 L 1414 3494 Q 1414 3853 1289 4025 Q 1165 4198 832 4282 L 832 4352 Q 1370 4346 1606 4192 Q 1888 4013 1888 3456 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-6c" d="M 1645 0 L 134 0 L 134 96 Q 435 122 531 221 Q 627 320 627 589 L 627 3590 Q 627 3821 569 3910 Q 512 4000 358 4000 Q 224 4000 122 3987 L 122 4090 Q 730 4237 1133 4371 L 1165 4346 L 1165 557 Q 1165 288 1254 201 Q 1344 115 1645 96 L 1645 0 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-6f" d="M 3008 1478 Q 3008 806 2608 371 Q 2208 -64 1568 -64 Q 979 -64 582 368 Q 186 800 186 1459 Q 186 2125 582 2534 Q 979 2944 1626 2944 Q 2221 2944 2614 2537 Q 3008 2131 3008 1478 z M 2432 1306 Q 2432 2035 2112 2445 Q 1856 2765 1504 2765 Q 1171 2765 966 2493 Q 762 2221 762 1747 Q 762 928 1101 435 Q 1318 115 1677 115 Q 2029 115 2230 432 Q 2432 749 2432 1306 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-67" d="M 3008 2483 L 2477 2483 Q 2598 2208 2598 1946 Q 2598 1453 2265 1203 Q 1933 954 1600 954 Q 1530 954 1357 973 L 1235 986 Q 1107 947 979 812 Q 851 678 851 582 Q 851 435 1350 410 L 2176 371 Q 2528 358 2739 172 Q 2950 -13 2950 -314 Q 2950 -685 2566 -986 Q 2035 -1395 1286 -1395 Q 826 -1395 502 -1212 Q 179 -1030 179 -774 Q 179 -595 320 -419 Q 461 -243 806 6 Q 602 102 534 172 Q 467 243 467 346 Q 467 531 762 787 Q 909 915 1037 1043 Q 717 1203 579 1401 Q 442 1600 442 1901 Q 442 2336 752 2640 Q 1062 2944 1510 2944 Q 1766 2944 2022 2848 L 2163 2797 Q 2349 2733 2515 2733 L 3008 2733 L 3008 2483 z M 973 2163 L 973 2144 Q 973 1683 1155 1398 Q 1338 1114 1632 1114 Q 1850 1114 1978 1270 Q 2106 1427 2106 1690 Q 2106 2112 1914 2464 Q 1754 2765 1446 2765 Q 1222 2765 1097 2605 Q 973 2445 973 2163 z M 2771 -410 Q 2771 -230 2595 -163 Q 2419 -96 1978 -96 Q 1344 -96 941 -13 Q 749 -243 688 -348 Q 627 -454 627 -563 Q 627 -774 880 -902 Q 1133 -1030 1555 -1030 Q 2099 -1030 2435 -860 Q 2771 -691 2771 -410 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-28" d="M 1946 -1030 L 1869 -1133 Q 1126 -710 716 32 Q 307 774 307 1613 Q 307 3386 1888 4326 L 1946 4224 Q 1293 3667 1075 3126 Q 858 2586 858 1632 Q 858 685 1082 96 Q 1306 -493 1946 -1030 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-33" d="M 390 3264 L 288 3290 Q 435 3770 748 4048 Q 1062 4326 1542 4326 Q 1990 4326 2265 4083 Q 2541 3840 2541 3450 Q 2541 2925 1946 2566 Q 2298 2413 2477 2227 Q 2758 1914 2758 1402 Q 2758 890 2464 506 Q 2246 211 1840 60 Q 1434 -90 979 -90 Q 262 -90 262 275 Q 262 378 339 442 Q 416 506 525 506 Q 685 506 915 339 Q 1197 141 1466 141 Q 1818 141 2058 425 Q 2298 710 2298 1120 Q 2298 1856 1632 2048 Q 1434 2112 979 2112 L 979 2202 Q 1338 2323 1517 2432 Q 2035 2726 2035 3290 Q 2035 3610 1852 3776 Q 1670 3942 1344 3942 Q 768 3942 390 3264 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-34" d="M 3027 1069 L 2368 1069 L 2368 0 L 1869 0 L 1869 1069 L 77 1069 L 77 1478 L 2086 4326 L 2368 4326 L 2368 1478 L 3027 1478 L 3027 1069 z M 1869 1478 L 1869 3674 L 333 1478 L 1869 1478 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-38" d="M 2848 992 Q 2848 499 2505 204 Q 2163 -90 1587 -90 Q 1050 -90 704 204 Q 358 499 358 954 Q 358 1293 524 1533 Q 691 1773 1190 2125 Q 710 2522 553 2765 Q 397 3008 397 3328 Q 397 3782 745 4054 Q 1094 4326 1638 4326 Q 2106 4326 2410 4060 Q 2714 3795 2714 3411 Q 2714 3059 2531 2848 Q 2349 2637 1856 2374 Q 2432 1990 2640 1689 Q 2848 1389 2848 992 z M 2272 3411 Q 2272 3744 2086 3945 Q 1901 4147 1574 4147 Q 1248 4147 1059 3977 Q 870 3808 870 3513 Q 870 3219 1059 2979 Q 1248 2739 1670 2490 Q 1997 2682 2134 2896 Q 2272 3110 2272 3411 z M 1734 1741 L 1357 1997 Q 1075 1766 960 1545 Q 845 1325 845 1011 Q 845 576 1065 333 Q 1286 90 1658 90 Q 1971 90 2166 285 Q 2362 480 2362 794 Q 2362 1082 2214 1299 Q 2067 1517 1734 1741 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-2f" d="M 1837 4326 L 378 -90 L -58 -90 L 1408 4326 L 1837 4326 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Italic-64" d="M 3334 4371 L 3373 4333 L 3123 3360 L 2739 1958 Q 2323 429 2323 384 Q 2323 256 2438 256 Q 2522 256 2614 336 Q 2707 416 2963 710 L 3040 646 Q 2547 -83 2099 -83 Q 1978 -83 1907 -6 Q 1837 70 1837 205 Q 1837 397 1920 774 Q 1645 307 1379 118 Q 1114 -70 781 -70 Q 461 -70 278 125 Q 96 320 96 678 Q 96 1440 713 2131 Q 1331 2822 1965 2822 Q 2163 2822 2256 2732 Q 2349 2643 2381 2451 L 2387 2451 L 2675 3494 Q 2765 3808 2765 3949 Q 2765 4051 2694 4076 Q 2624 4102 2355 4115 L 2355 4224 Q 2848 4269 3334 4371 z M 2278 2310 Q 2278 2477 2185 2576 Q 2093 2675 1978 2675 Q 1677 2675 1395 2381 Q 1075 2042 864 1571 Q 653 1101 653 704 Q 653 486 752 361 Q 851 237 1024 237 Q 1312 237 1606 550 Q 1901 864 2089 1350 Q 2278 1837 2278 2310 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-29" d="M 186 4224 L 262 4326 Q 992 3891 1408 3148 Q 1824 2406 1824 1581 Q 1824 -166 243 -1133 L 186 -1030 Q 845 -486 1059 54 Q 1274 595 1274 1562 Q 1274 2534 1059 3120 Q 845 3706 186 4224 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-2c" d="M 531 -902 L 467 -781 Q 998 -422 998 -96 Q 998 -13 909 -13 Q 883 -13 822 -25 Q 762 -38 723 -38 Q 352 -38 352 288 Q 352 454 457 553 Q 563 653 736 653 Q 954 653 1101 496 Q 1248 339 1248 96 Q 1248 -198 1053 -473 Q 858 -749 531 -902 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Italic-73" d="M 2342 2829 L 2214 1933 L 2112 1933 Q 2022 2675 1542 2675 Q 1370 2675 1267 2579 Q 1165 2483 1165 2310 Q 1165 2067 1510 1658 Q 1946 1152 1946 787 Q 1946 397 1686 163 Q 1427 -70 1024 -70 Q 838 -70 672 -6 Q 538 51 390 51 Q 262 51 205 -83 L 102 -83 L 230 934 L 333 934 Q 461 64 973 64 Q 1203 64 1331 192 Q 1459 320 1459 557 Q 1459 845 1101 1293 Q 698 1798 698 2131 Q 698 2451 909 2636 Q 1120 2822 1472 2822 Q 1600 2822 1830 2758 Q 1971 2714 2061 2714 Q 2189 2714 2253 2829 L 2342 2829 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Italic-74" d="M 1894 2739 L 1862 2534 L 1325 2534 L 768 435 Q 755 384 755 346 Q 755 243 851 243 Q 928 243 1030 342 Q 1133 442 1370 749 L 1453 704 Q 1158 256 969 93 Q 781 -70 538 -70 Q 243 -70 243 166 Q 243 230 346 640 L 845 2534 L 365 2534 L 358 2573 Q 358 2688 570 2733 Q 730 2771 992 2979 Q 1254 3187 1421 3437 Q 1459 3494 1510 3494 Q 1568 3494 1568 3443 Q 1568 3411 1562 3398 L 1382 2739 L 1894 2739 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-2211" d="M 5478 256 L 5139 -1658 L 371 -1658 L 2880 1606 L 531 4883 L 5312 4883 L 5312 3277 L 5120 3277 Q 5018 3949 4765 4205 Q 4512 4461 3891 4461 L 1843 4461 L 3699 1958 L 1549 -819 L 4198 -819 Q 4698 -819 4934 -550 Q 5171 -282 5286 256 L 5478 256 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXSizeOneSym-Regular-221a" d="M 6970 9933 L 3373 -1888 L 3104 -1888 L 1626 2918 Q 1555 3149 1465 3251 Q 1376 3354 1229 3354 Q 1011 3354 794 3181 L 717 3309 L 1766 4115 L 1926 4115 L 3379 -602 L 3405 -602 L 6605 9933 L 6970 9933 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-32" d="M 3034 877 L 2688 0 L 186 0 L 186 77 L 1325 1286 Q 1773 1754 1965 2144 Q 2157 2534 2157 2950 Q 2157 3379 1920 3616 Q 1683 3853 1267 3853 Q 922 3853 720 3673 Q 518 3494 326 3021 L 192 3053 Q 301 3648 630 3987 Q 960 4326 1523 4326 Q 2054 4326 2380 4006 Q 2707 3686 2707 3200 Q 2707 2477 1888 1613 L 832 486 L 2330 486 Q 2541 486 2665 569 Q 2790 653 2944 915 L 3034 877 z " transform="scale(0.015625)"/>
+     <path id="eq1-STIXGeneral-Regular-2e" d="M 1158 275 Q 1158 134 1052 32 Q 947 -70 800 -70 Q 653 -70 550 32 Q 448 134 448 281 Q 448 429 553 534 Q 659 640 806 640 Q 947 640 1052 531 Q 1158 422 1158 275 z " transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#eq1-STIXGeneral-Italic-78" transform="translate(0 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-71" transform="translate(44.399994 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(79.399983 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-3d" transform="translate(144.939352 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Bold-31" transform="translate(227.879333 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-7b" transform="translate(279.422599 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(313.022589 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2208" transform="translate(369.820584 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-57" transform="translate(427.878571 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-71" transform="translate(486.188562 -22.438281) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-7d" transform="translate(513.775117 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-6c" transform="translate(551.784482 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-6f" transform="translate(579.584469 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-67" transform="translate(629.584454 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-28" transform="translate(679.584439 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-33" transform="translate(712.884427 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-34" transform="translate(762.884411 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-38" transform="translate(812.884396 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2f" transform="translate(862.884381 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-64" transform="translate(890.684369 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(940.684353 -13.178594) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-29" transform="translate(991.783726 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2c" transform="translate(1025.083714 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-73" transform="translate(1208.923659 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-28" transform="translate(1247.823652 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-71" transform="translate(1281.12364 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2c" transform="translate(1331.123625 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-74" transform="translate(1370.563606 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-29" transform="translate(1398.363594 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-3d" transform="translate(1446.103578 0.049531)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2211" transform="translate(1655.043559 91.592187) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(1667.043559 38.726875) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-78" transform="translate(1710.901372 91.592187) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-71" transform="translate(1741.981367 82.3325) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(1766.48136 82.3325) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-78" transform="translate(1802.250921 91.592187) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-74" transform="translate(1833.330917 82.3325) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(1846.952911 82.3325) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXSizeOneSym-Regular-221a" transform="translate(1529.043559 -109.505156) scale(0.722425)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2211" transform="translate(1614.188226 -76.592031) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(1626.188226 -129.457344) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-78" transform="translate(1670.046039 -76.592031) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-32" transform="translate(1705.447222 -51.899531) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-71" transform="translate(1701.126034 -95.111406) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(1725.626027 -95.111406) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXSizeOneSym-Regular-221a" transform="translate(1778.569088 -109.505156) scale(0.722425)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2211" transform="translate(1863.713755 -76.592031) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(1875.713755 -129.457344) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-78" transform="translate(1919.571567 -76.592031) scale(0.7)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-32" transform="translate(1954.97275 -51.899531) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-74" transform="translate(1950.651563 -95.111406) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Italic-77" transform="translate(1964.273557 -95.111406) scale(0.49)"/>
+    <use xlink:href="#eq1-STIXGeneral-Regular-2e" transform="translate(2021.293118 0.049531)"/>
+    <path d="M 1529.043559 12.846406 L 1529.043559 19.096406 L 2008.793118 19.096406 L 2008.793118 12.846406 L 1529.043559 12.846406 z "/>
+    <path d="M 1605.438226 -2.153594 L 1605.438226 2.221406 L 1770.145588 2.221406 L 1770.145588 -2.153594 L 1605.438226 -2.153594 z "/>
+    <path d="M 1854.963755 -2.153594 L 1854.963755 2.221406 L 2008.793118 2.221406 L 2008.793118 -2.153594 L 1854.963755 -2.153594 z "/>
+   </g>
+  </g>
+ </g>
+</svg><span>(1)</span></div>
+<p>Zero-length vectors yield no result. Scores are rounded to twelve decimal places before ranking. Reversing a query leaves the cosine of a pair unchanged but changes the competing candidates.</p>
+<h3>3.3   Follow-up and evaluation</h3>
+<p>The analyst fixed the word rankings before seeking a second reference set. The follow-up plan selected table 8 of Davis and Valério (2020) after the title and a description were known, before the table rows or word scores were examined. The authors list fourteen faces carrying at least two items from a set of nineteen. Where the table names only an object, the entry spellings identify the matching face. They correspond to ten objects from Haghia Triada and one designated PH(?) 31. The published vocabulary supplied no search terms. It did determine membership, so lexical recurrence is a feature of the evaluation set itself.</p>
+<p>Each group member queried the entire tablet pool. The other ten members were treated as targets, giving 110 directed links. A hit requires at least one target in five places. Recall is the fraction of all targets for a query returned in those places. Empty returns count as zero. In the masked test, recall was averaged first across queries within each connected group of linked objects and then across groups. In the follow-up, all eleven queries form a single group with equal target counts.</p>
+<p>For a tie of <i>t</i> candidates with <i>b</i> better scores, each candidate receives the fraction of the block that fits in the five places, bounded by zero and one. Expected hits account for the joint draw within the block. This avoids giving an arbitrary identifier order a role in evaluation (McSherry and Najork 2008).</p>
+<h3>3.4   Retrospective comparison with random ordering</h3>
+<p>To isolate the contribution of ranking, the audit held the exact-overlap filter fixed. For a query with <i>n</i> eligible candidates, of which <i>h</i> are targets, a uniform draw without replacement takes <i>k</i> = min(5, <i>n</i>). If <i>R</i> is the number of targets drawn, the expected credit and probability of a hit are</p>
+<div class="equation" role="img" aria-label="Equation 2. Expected credit is k times h divided by n. Hit probability is one minus the ratio of n minus h choose k to n choose k."><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="138pt" height="21pt" viewBox="0 0 138 21" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <defs>
+ </defs>
+ <g id="eq2-figure_1">
+  <g id="eq2-text_1">
+   <!-- $\mathrm{E}[R]=\frac{kh}{n},\qquad \Pr(R\geq 1)=1-\frac{\binom{n-h}{k}}{\binom{n}{k}}.$ -->
+   <g transform="translate(0 13) scale(0.1 -0.1)">
+    <defs>
+     <path id="eq2-STIXGeneral-Regular-45" d="M 3821 1082 L 3526 0 L 77 0 L 77 122 Q 442 147 538 252 Q 634 358 634 730 L 634 3520 Q 634 3878 534 3987 Q 435 4096 77 4115 L 77 4237 L 3469 4237 L 3494 3322 L 3334 3322 Q 3264 3750 3085 3872 Q 2906 3994 2349 3994 L 1510 3994 Q 1370 3994 1328 3952 Q 1286 3910 1286 3763 L 1286 2355 L 2253 2355 Q 2656 2355 2787 2470 Q 2918 2586 2976 2970 L 3123 2970 L 3123 1472 L 2976 1472 Q 2918 1875 2790 1984 Q 2662 2093 2253 2093 L 1286 2093 L 1286 538 Q 1286 346 1420 291 Q 1555 237 1933 237 L 2163 237 Q 2848 237 3136 403 Q 3424 570 3642 1082 L 3821 1082 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-5b" d="M 1914 -998 L 563 -998 L 563 4237 L 1914 4237 L 1914 4077 L 1382 4077 Q 1216 4077 1133 4006 Q 1050 3936 1050 3770 L 1050 -493 Q 1050 -838 1382 -838 L 1914 -838 L 1914 -998 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Italic-52" d="M 845 4179 L 2458 4179 Q 3078 4179 3420 3936 Q 3763 3693 3763 3277 Q 3763 2778 3341 2458 Q 3091 2266 2502 2131 L 3072 627 Q 3181 333 3299 217 Q 3418 102 3629 102 L 3629 0 L 2688 0 L 1901 2074 L 1478 2106 L 1126 806 Q 1043 512 1043 403 Q 1043 256 1126 192 Q 1210 128 1472 102 L 1472 0 L -83 0 L -83 102 Q 173 134 278 243 Q 384 352 461 646 L 1222 3405 Q 1299 3699 1299 3808 Q 1299 3923 1210 3987 Q 1133 4038 845 4077 L 845 4179 z M 1958 3795 L 1555 2342 Q 1754 2310 1882 2310 Q 2451 2310 2771 2566 Q 3091 2822 3091 3270 Q 3091 3603 2892 3795 Q 2694 3987 2323 3987 Q 2010 3987 1958 3795 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-5d" d="M 1568 -998 L 218 -998 L 218 -838 L 781 -838 Q 947 -838 1014 -768 Q 1082 -698 1082 -544 L 1082 3731 Q 1082 4077 755 4077 L 218 4077 L 218 4237 L 1568 4237 L 1568 -998 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-3d" d="M 4077 2048 L 307 2048 L 307 2470 L 4077 2470 L 4077 2048 z M 4077 768 L 307 768 L 307 1190 L 4077 1190 L 4077 768 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Italic-6b" d="M 2950 2739 L 2950 2637 Q 2720 2624 2464 2448 Q 2208 2272 1510 1651 L 1747 1088 Q 2099 262 2266 262 Q 2400 262 2554 531 Q 2586 582 2650 698 L 2746 627 Q 2522 224 2374 77 Q 2227 -70 2035 -70 Q 1894 -70 1782 42 Q 1670 154 1517 454 Q 1325 826 1133 1357 L 877 1152 L 570 0 L 90 0 L 992 3379 Q 1082 3699 1107 3942 Q 1088 4096 781 4096 L 666 4096 L 666 4198 Q 1146 4256 1670 4371 L 1709 4333 L 941 1414 L 1216 1626 Q 2131 2330 2131 2522 Q 2131 2637 1894 2637 L 1805 2637 L 1805 2739 L 2950 2739 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Italic-68" d="M 2976 755 L 3059 672 Q 2765 256 2566 99 Q 2368 -58 2125 -58 Q 1997 -58 1920 16 Q 1843 90 1843 211 Q 1843 320 1971 800 L 2323 2125 Q 2368 2304 2368 2336 Q 2368 2496 2189 2496 Q 2016 2496 1744 2240 Q 1472 1984 1216 1600 Q 1018 1293 902 1001 Q 787 710 602 0 L 122 0 L 1056 3546 Q 1139 3866 1139 3942 Q 1139 4019 1056 4060 Q 973 4102 877 4102 L 704 4102 L 704 4198 Q 1190 4256 1709 4371 L 1754 4333 L 979 1472 Q 1811 2822 2451 2822 Q 2662 2822 2764 2704 Q 2867 2586 2867 2394 Q 2867 2118 2560 1158 Q 2349 512 2349 358 Q 2349 243 2451 243 Q 2528 243 2621 336 Q 2714 429 2976 755 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Italic-6e" d="M 2944 749 L 3034 666 Q 2707 218 2534 80 Q 2362 -58 2138 -58 Q 2010 -58 1923 28 Q 1837 115 1837 288 Q 1837 390 1939 768 L 2221 1805 Q 2310 2150 2310 2310 Q 2310 2496 2157 2496 Q 1971 2496 1750 2275 Q 1530 2054 1210 1587 Q 998 1274 899 1024 Q 800 774 570 0 L 90 0 L 704 2240 Q 717 2304 717 2349 Q 717 2445 630 2480 Q 544 2515 301 2522 L 301 2624 Q 550 2675 857 2729 Q 1165 2784 1338 2822 L 1363 2810 L 934 1414 Q 1408 2170 1753 2496 Q 2099 2822 2413 2822 Q 2611 2822 2720 2716 Q 2829 2611 2829 2432 Q 2829 2272 2765 2048 L 2406 749 Q 2317 429 2317 358 Q 2317 243 2419 243 Q 2541 243 2810 582 Q 2854 634 2944 749 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-2c" d="M 531 -902 L 467 -781 Q 998 -422 998 -96 Q 998 -13 909 -13 Q 883 -13 822 -25 Q 762 -38 723 -38 Q 352 -38 352 288 Q 352 454 457 553 Q 563 653 736 653 Q 954 653 1101 496 Q 1248 339 1248 96 Q 1248 -198 1053 -473 Q 858 -749 531 -902 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-50" d="M 102 4237 L 1760 4237 Q 2669 4237 3149 3834 Q 3469 3565 3469 3072 Q 3469 2560 3104 2234 Q 2835 1990 2553 1916 Q 2272 1843 1734 1843 Q 1549 1843 1293 1862 L 1293 717 Q 1293 352 1398 246 Q 1504 141 1894 122 L 1894 0 L 102 0 L 102 122 Q 474 147 557 256 Q 640 365 640 781 L 640 3526 Q 640 3885 547 3987 Q 454 4090 102 4115 L 102 4237 z M 1293 3770 L 1293 2118 Q 1510 2099 1683 2099 Q 2202 2099 2486 2352 Q 2771 2605 2771 3040 Q 2771 3558 2476 3779 Q 2182 4000 1517 4000 Q 1382 4000 1337 3952 Q 1293 3904 1293 3770 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-72" d="M 1024 2931 L 1024 2342 Q 1267 2688 1430 2816 Q 1594 2944 1792 2944 Q 1958 2944 2051 2854 Q 2144 2765 2144 2605 Q 2144 2470 2077 2393 Q 2010 2317 1894 2317 Q 1773 2317 1638 2445 Q 1536 2541 1472 2541 Q 1338 2541 1181 2355 Q 1024 2170 1024 2016 L 1024 576 Q 1024 301 1133 205 Q 1242 109 1568 96 L 1568 0 L 32 0 L 32 96 Q 339 154 412 224 Q 486 294 486 538 L 486 2138 Q 486 2349 438 2435 Q 390 2522 269 2522 Q 166 2522 45 2496 L 45 2598 Q 448 2726 992 2944 L 1024 2931 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-28" d="M 1946 -1030 L 1869 -1133 Q 1126 -710 716 32 Q 307 774 307 1613 Q 307 3386 1888 4326 L 1946 4224 Q 1293 3667 1075 3126 Q 858 2586 858 1632 Q 858 685 1082 96 Q 1306 -493 1946 -1030 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-2265" d="M 4026 2074 L 410 326 L 410 730 L 3174 2106 L 410 3482 L 410 3898 L 4026 2138 L 4026 2074 z M 4026 -659 L 410 -659 L 410 -237 L 4026 -237 L 4026 -659 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-31" d="M 2522 0 L 755 0 L 755 96 Q 1107 115 1235 227 Q 1363 339 1363 608 L 1363 3482 Q 1363 3795 1171 3795 Q 1082 3795 883 3718 L 710 3654 L 710 3744 L 1856 4326 L 1914 4307 L 1914 486 Q 1914 275 2042 185 Q 2170 96 2522 96 L 2522 0 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-29" d="M 186 4224 L 262 4326 Q 992 3891 1408 3148 Q 1824 2406 1824 1581 Q 1824 -166 243 -1133 L 186 -1030 Q 845 -486 1059 54 Q 1274 595 1274 1562 Q 1274 2534 1059 3120 Q 845 3706 186 4224 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-2212" d="M 3974 1408 L 410 1408 L 410 1830 L 3974 1830 L 3974 1408 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXSizeOneSym-Regular-28" d="M 2445 -858 L 2445 -1050 Q 1728 -371 1309 630 Q 890 1632 890 2886 Q 890 4122 1309 5136 Q 1728 6150 2445 6822 L 2445 6630 Q 1408 5363 1408 2886 Q 1408 410 2445 -858 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXSizeOneSym-Regular-29" d="M 550 6630 L 550 6822 Q 1267 6144 1686 5142 Q 2106 4141 2106 2886 Q 2106 1651 1686 636 Q 1267 -378 550 -1050 L 550 -858 Q 1587 410 1587 2886 Q 1587 5363 550 6630 z " transform="scale(0.015625)"/>
+     <path id="eq2-STIXGeneral-Regular-2e" d="M 1158 275 Q 1158 134 1052 32 Q 947 -70 800 -70 Q 653 -70 550 32 Q 448 134 448 281 Q 448 429 553 534 Q 659 640 806 640 Q 947 640 1052 531 Q 1158 422 1158 275 z " transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#eq2-STIXGeneral-Regular-45" transform="translate(0 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-5b" transform="translate(61.099991 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-52" transform="translate(94.399979 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-5d" transform="translate(155.499969 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-3d" transform="translate(203.239954 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-6b" transform="translate(286.179935 39.354688) scale(0.7)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-68" transform="translate(317.25993 39.354688) scale(0.7)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-6e" transform="translate(302.179935 -23.526562) scale(0.7)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-2c" transform="translate(364.75992 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-50" transform="translate(548.599864 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-72" transform="translate(604.299861 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-28" transform="translate(637.599849 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-52" transform="translate(670.899837 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-2265" transform="translate(746.439824 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-31" transform="translate(829.379805 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-29" transform="translate(879.37979 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-3d" transform="translate(927.119774 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-31" transform="translate(1010.059755 0.792188)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-2212" transform="translate(1074.499736 0.792188)"/>
+    <use xlink:href="#eq2-STIXSizeOneSym-Regular-28" transform="translate(1157.439717 49.953125) scale(0.694398)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-6e" transform="translate(1189.95401 90.534531) scale(0.49)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-2212" transform="translate(1221.529601 90.534531) scale(0.49)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-68" transform="translate(1262.170191 90.534531) scale(0.49)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-6b" transform="translate(1226.95401 39.125) scale(0.49)"/>
+    <use xlink:href="#eq2-STIXSizeOneSym-Regular-29" transform="translate(1295.420184 49.953125) scale(0.694398)"/>
+    <use xlink:href="#eq2-STIXSizeOneSym-Regular-28" transform="translate(1198.439717 -56.456094) scale(0.597979)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-6e" transform="translate(1226.408571 -14.266875) scale(0.49)"/>
+    <use xlink:href="#eq2-STIXGeneral-Italic-6b" transform="translate(1227.408571 -65.676406) scale(0.49)"/>
+    <use xlink:href="#eq2-STIXSizeOneSym-Regular-29" transform="translate(1259.658563 -56.456094) scale(0.597979)"/>
+    <use xlink:href="#eq2-STIXGeneral-Regular-2e" transform="translate(1340.434477 0.792188)"/>
+    <path d="M 286.179935 13.589063 L 286.179935 19.839063 L 352.25992 19.839063 L 352.25992 13.589063 L 286.179935 13.589063 z "/>
+    <path d="M 1157.439717 13.589062 L 1157.439717 19.839062 L 1327.934477 19.839062 L 1327.934477 13.589062 L 1157.439717 13.589062 z "/>
+   </g>
+  </g>
+ </g>
+</svg><span>(2)</span></div>
+<p>Both quantities are zero for an empty pool. For the eleven queries, the formula was checked against all 130,287 possible shortlists, counted separately by query. It describes the baseline for these fixed candidate sets. The audit also asks how many relevant partners an ideal ranking could return from the pool. That upper bound is the smaller of five and <i>h</i> for each query. Neither calculation assumes that links among the same eleven objects are independent observations.</p>
+<h2 id="results">4   Results</h2>
+<h3>4.1   Coverage of the cited comparisons</h3>
+<p>The original representation yielded 88 qualifying runs on 63 of the 348 objects. Among the 26 references retained for evaluation, fourteen linked objects without runs on either side. Five had a run only on the cited object and six only on the citing object. The remaining link, from ZA 11 to ZA 6 at Zakros, had a run at each end but no identical counted label. All three methods failed to recover a cited partner at any rank. Only four queries returned any candidates.</p>
+<p>Removing every link involving a previously studied object left seventeen references and the same outcome. Conversely, restoring the four excluded links gave the ordered search four successes. All came from two familiar pairs, HT 114 with HT 121 and HT 125 with HT 129, each cited in both directions. The original test establishes a limitation of the extraction rule. It cannot decide whether preserving order helps when both records are comparable.</p>
+<p>The word method was devised in response to this failure. For example, HT 131 and HT 44 retain the shared heading I-QA-*118 even though damage interrupts the counted sequences. In this development set, twelve of the original 26 links shared an eligible word. Cosine and distinct counts each returned eleven in five slots. The analyst knew the judgments when designing the word search. This was a development check.</p>
+<h3>4.2   Retrieval within the published group</h3>
+<p>Of 348 objects, 222 retained an eligible word and 113 shared a word with another object. In the published group, only 54 of 110 possible directed links shared an exact spelling. Even placing every reachable group member first would recover at most 45 links across the eleven queries. For some tablets the pool contained fewer than five group members, while for others the five available places were insufficient.</p>
+<div class="grid" tabindex="0" role="region" aria-label="Table 2"><table><caption>Table 2. Recovery of other members of the group in five places. Each of eleven queries has ten possible partners. Counts are expectations when selection or the treatment of ties involves a draw.</caption><thead><tr><th scope="col">Selection or ranking rule</th><th scope="col">Queries with a hit</th><th scope="col">Links recovered</th><th scope="col">Mean recall</th></tr></thead><tbody><tr><th scope="row">Counted entries, each rule</th><td>0</td><td>0</td><td>0.0%</td></tr><tr><th scope="row">Single rare word</th><td>8</td><td>9</td><td>8.2%</td></tr><tr><th scope="row">Uniform within the overlap pool</th><td>9.99</td><td>21.02</td><td>19.1%</td></tr><tr><th scope="row">Weighted cosine</th><td>10</td><td>22</td><td>20.0%</td></tr><tr><th scope="row">Distinct shared words</th><td>10.84</td><td>29.28</td><td>26.6%</td></tr></tbody></table></div>
+<p class="note"><i>Note.</i> The uniform baseline samples only from objects sharing an eligible word. Membership earns credit even when a published source makes no direct comparison between the two tablets.</p>
+<p>The cosine ranking found a member for ten queries. Uniform selection from the same candidates gives an expectation of 9.99. Looking at all returned links reveals more separation. Counting shared forms recovered 29.28 links in expectation, compared with 22 for cosine and 21.02 for uniform selection (Table 2).</p>
+<h3>4.3   Why a single hit is a weak test here</h3>
+<p>For HT 13, three of the six candidates were group members. Any five include at least two. A hit was also inevitable for HT 7 and HT 49. Even for HT 122, nine of 21 candidates were members. A uniform draw of five would include at least one with probability 0.961.</p>
+<div class="grid" tabindex="0" role="region" aria-label="Table 3"><table><caption>Table 3. Candidate pools and expected group members recovered per query. The last three columns use the same candidates and the same five places.</caption><thead><tr><th scope="col">Query</th><th scope="col">Candidates</th><th scope="col">Members</th><th scope="col">Uniform</th><th scope="col">Cosine</th><th scope="col">Count</th></tr></thead><tbody><tr><th scope="row">HT 3</th><td>12</td><td>4</td><td>1.67</td><td>1</td><td>2.09</td></tr><tr><th scope="row">HT 6</th><td>12</td><td>3</td><td>1.25</td><td>1</td><td>1.25</td></tr><tr><th scope="row">HT 7</th><td>9</td><td>5</td><td>2.78</td><td>3</td><td>3.29</td></tr><tr><th scope="row">HT 9</th><td>9</td><td>2</td><td>1.11</td><td>1</td><td>1.50</td></tr><tr><th scope="row">HT 10</th><td>12</td><td>6</td><td>2.50</td><td>3</td><td>3.67</td></tr><tr><th scope="row">HT 13</th><td>6</td><td>3</td><td>2.50</td><td>3</td><td>2.75</td></tr><tr><th scope="row">HT 49</th><td>10</td><td>6</td><td>3.00</td><td>3</td><td>3.00</td></tr><tr><th scope="row">HT 85</th><td>25</td><td>8</td><td>1.60</td><td>3</td><td>4.00</td></tr><tr><th scope="row">HT 93</th><td>25</td><td>4</td><td>0.80</td><td>0</td><td>1.39</td></tr><tr><th scope="row">HT 122</th><td>21</td><td>9</td><td>2.14</td><td>3</td><td>4.25</td></tr><tr><th scope="row">PH(?) 31</th><td>12</td><td>4</td><td>1.67</td><td>1</td><td>2.09</td></tr></tbody></table></div>
+<p class="note"><i>Note.</i> The Members column counts eligible targets before ranking. Uniform and Count give expectations over uniform draws and boundary ties respectively. PH(?) 31 retains the provenance qualification of the source.</p>
+<p>Cosine recovered more members than expected under uniform selection for five queries, fewer for five and the same number for one. For HT 93 the first of four eligible members ranked seventh. Distinct counts exceeded the uniform expectation on nine queries and tied it on two. Resolving all ties in the least and most favorable orders gives mean recall of 18.2% and 40.0% for counts. Cosine remained at 20.0%.</p>
+<h3>4.4   Sensitivity to familiar links and vocabulary</h3>
+<p>Two checks were planned before the group was transcribed. Excluding pairs encountered in the commentary in either direction and pairs with both objects on the prior list left 92 links eligible for credit. All competitors remained. Cosine recovered 15 links, against 15.09 expected for uniform draws and 19.36 for counts. Dropping HT 85, the only member named in the chapter title, gave 15 of 90 for cosine and 20.00 expected for counts.</p>
+<p>A later check removed the nineteen defining entries throughout the corpus, using 26 spellings including variants and a disputed join. Cosine then recovered five links from three queries. All five involved TA-NA-TI on HT 7, HT 49 and HT 10. On HT 10 this form occurs on face b, whereas the published group lists face a. Requiring specifically listed faces and excluding every face of the query object gave hits on twelve of fourteen face queries before removal and five afterward. Both the candidates and the targets change in this analysis.</p>
+<h2 id="comparison">5   A worked comparison of HT 9 and HT 122</h2>
+<a class="experiment" href="../../#/m/publications">Try the word exclusion experiment →</a>
+<p>This example was chosen after inspecting the rankings. Each tablet ranked the other first by cosine (0.193148). For HT 122, KH 104 placed second (0.189846) on its only word, DA-RE. HT 85 shared four forms yet ranked third (0.175476). The normalization in equation (1) can favor a short record. Counting distinct forms placed HT 85 first and HT 9 second.</p>
+<figure><table aria-label="Shared spellings in transcription order"><tbody><tr><th scope="row">HT 9a</th><td><span class="glyph">𐘂𐘦</span>PA-DE <small>.2</small></td><td><span class="glyph">𐙚𐘹</span>*306-TU <small>.2-3</small></td><td><span class="glyph">𐙰𐘆𐘴</span>*324-DI-RA <small>.4</small></td></tr><tr><th scope="row">HT 9b</th><td><span class="glyph">𐘂𐘦</span>PA-DE <small>.2</small></td><td><span class="glyph">𐙚𐘹</span>*306-TU <small>.3</small></td><td><span class="glyph">𐙰𐘆𐘴</span>*324-DI-RA <small>.3</small></td></tr><tr><th scope="row">HT 122a</th><td><span class="glyph">𐙰𐘆𐘴</span>*324-DI-RA <small>.5</small></td><td><span class="glyph">𐘂𐘦</span>PA-DE <small>.5</small></td><td><span class="glyph">𐙚𐘹</span>*306-TU <small>.6</small></td></tr></tbody></table>
+<figcaption><b>Figure 1.</b> The three shared spellings in transcription order. Intervening entries and quantities are omitted. Line references follow Godart and Olivier (1976, 19 and 207). The signs are modern type forms from Noto Sans Linear A. The other face of HT 122 contains none of the three spellings.</figcaption></figure>
+<p>PA-DE and *324-DI-RA each occur on only these two objects in the tablet subset. Either spelling locates the partner directly. The third, *306-TU, occurs on three objects. HT 9a and HT 9b each retrieve HT 122a first when searched separately. Removing any one of the three forms kept the pair in the first five in both directions. With only one form left, the pair fell below fifth in both directions (Table 4).</p>
+<p>Davis and Valério (2020, tables 6 and 8, n. 18) discuss the position of *324-DI-RA on HT 122a in a proposed cycle of nineteen entries. The three spellings in Figure 1 occupy positions 14, 15 and 16 in that scheme. Their order on HT 122a, 16, 14, 15, is consistent with starting the same cycle at a different point.</p>
+<p>Line 4 of HT 122a adds QA-*310-I. If this form represents entry 13, the sequence becomes 13, 16, 14, 15. No rotation of a single pass through 13, 14, 15, 16 gives this order. The word that changes the comparison is absent from HT 9 and therefore invisible in a display of shared forms. The correspondence with entry 13 requires editorial judgment.</p>
+<div class="grid" tabindex="0" role="region" aria-label="Table 4"><table><caption>Table 4. Rank of the partner after removing each possible subset of shared forms from every object and recomputing vector lengths.</caption><thead><tr><th scope="col">Shared forms excluded</th><th scope="col">Subsets</th><th scope="col">HT 9 to HT 122</th><th scope="col">HT 122 to HT 9</th></tr></thead><tbody><tr><th scope="row">None</th><td>1</td><td>1</td><td>1</td></tr><tr><th scope="row">One</th><td>3</td><td>3 or 4</td><td>5</td></tr><tr><th scope="row">Two</th><td>3</td><td>8 or 9</td><td>12 or 14</td></tr><tr><th scope="row">All three</th><td>1</td><td>No match</td><td>No match</td></tr></tbody></table></div>
+<p class="note"><i>Note.</i> All exclusions are retrospective. The two-form and three-form exclusions were added during revision.</p>
+<h2 id="discussion">6   Discussion</h2>
+<h3>6.1   What determines a successful search?</h3>
+<p>The two evaluations show how the choice of searchable material can determine the outcome of a retrieval experiment. In the commentary test, even an ideal ordering of candidates would have recovered none of the retained comparisons. In the published group, a reader choosing five candidates at random after filtering would usually encounter a group member. In both settings, counting queries with a hit says little about the quality of the ordering.</p>
+<p>The number of partners returned is more informative here. Averaged over ties, counting shared words found about seven more links than weighted cosine across eleven queries. For HT 85 the expected count is four members, compared with three for cosine. For HT 6 the count gives no guidance. All twelve candidates share exactly one word with the query, so a ranking by count is identical to random selection. The expectation of 1.25 members describes the result of repeated choices among those twelve. A reader sees the tie and must still choose which tablets to inspect.</p>
+<p>There are reasons to resist a general recommendation for one ranking. Membership in the reference group was itself defined through recurring vocabulary. Ten of the eleven objects come from the same site. Pairs share endpoints, and reciprocal links count twice. The similar hit totals for cosine and random ordering cannot establish equivalence between the methods. Comparisons across additional sites, document types and independently constructed groups would be needed to assess whether the advantage of counts generalizes.</p>
+<h3>6.2   From a match to a comparison</h3>
+<p>The most useful step in the HT 9 example may come after retrieval. Figure 1 makes the difference in order easy to see. Returning to line 4 of HT 122a shows why a comparison restricted to shared words can mislead. The interpretation depends on a proposed correspondence and on the assumption of a single pass through a cycle. Neither follows from the ranking. The parallel and the difficulty with its ordering have precedents in the literature.</p>
+<p>An evaluation of practical value would start with questions supplied by readers who had no part in developing the search. For each unfamiliar query, independent specialists could judge a shuffled pool drawn from concordance lookup, distinct counts, cosine and random selection, with the method and rank concealed. They could record the passages supporting each judgment and disagreements over readings. A separate timed comparison with ordinary lookup would test whether the interface reduces the work of locating a useful passage.</p>
+<h2 id="conclusion">7   Conclusion</h2>
+<p>A reproducible search can show which forms brought two tablets together and what the filter left out. Within the published group, a simple count recovered the most partners on average. The strongest reason to inspect HT 9 and HT 122 together lies in the evidence a reader can check on the two tablets. The ranking alone cannot establish the significance of the comparison.</p>
+<h2 id="data">Data and code availability</h2>
+<p>The study used the tablet transcriptions in the Linear A Research Workbench 3.4.0 (b243d63), derived from lineara.xyz. The Word parallels module is available in revision af04af4. The supplement includes the protocols, filtered inputs, recorded classifications and rankings. The script <i>audit.py</i> reproduces the comparisons in Tables 2 and 3. The script <i>check_case.py</i> reconstructs Table 4 and verifies the order of the forms in Figure 1.</p>
+<p>The application and research scripts agreed on all 822 directed word overlaps. Object frequencies were held fixed in the face analysis. The archived protocols distinguish the masked test from the follow-up and later analyses. File checksums allow readers to verify consistency. They cannot establish when the decisions were made.</p>
+<h2 id="contributions">Contributions and use of artificial intelligence</h2>
+<p>Ryan Pavlicek developed the Workbench, directed the investigation and reviewed the article. OpenAI Codex designed and ran the analyses, classified the masked passages, examined digital sources and prepared the code, figures and text. All readings derive from published editions and digital reproductions. The study involved no direct examination of the tablets.</p>
+<h2 id="references">References</h2>
+<p class="reference">Davis, B., and M. Valério. 2020. “Names and Designations of People in Linear A: A Contextual Study of Tablets HT 85 and 117.” In <i>Neôteros</i>, edited by B. Davis and R. Laffineur, 23–32. Aegaeum 44. Leuven, Peeters. <a href="https://doi.org/10.2307/j.ctv1q26kwq.9">doi:10.2307/j.ctv1q26kwq.9</a></p>
+<p class="reference">Godart, L., and J.-P. Olivier. 1976. <i>Recueil des inscriptions en linéaire A. I. Tablettes éditées avant 1970.</i> Études crétoises 21.1. Athens, École française d’Athènes. <a href="https://linearaworkbench.xyz/upstream/papers/GORILA-Vol1.pdf#page=55">HT 9, p. 19.</a> <a href="https://linearaworkbench.xyz/upstream/papers/GORILA-Vol1.pdf#page=243">HT 122a, p. 207.</a></p>
+<p class="reference">Manning, C. D., P. Raghavan and H. Schütze. 2008. <i>Introduction to Information Retrieval.</i> Cambridge, Cambridge University Press. <a href="https://nlp.stanford.edu/IR-book/pdf/06vect.pdf">Chapter 6.</a></p>
+<p class="reference">McSherry, F., and M. Najork. 2008. “Computing Information Retrieval Performance Measures Efficiently in the Presence of Tied Scores.” In <i>Advances in Information Retrieval</i>, 414–421. LNCS 4956. Berlin, Springer. <a href="https://doi.org/10.1007/978-3-540-78646-7_38">doi:10.1007/978-3-540-78646-7_38</a></p>
+<p class="reference">mwenge. n.d. <i>lineara.xyz.</i> Linear A transcriptions and corpus explorer. <a href="https://github.com/mwenge/lineara.xyz/tree/568f452c7a5ec80fa292cb307ead2fc6f65d07fb">Revision 568f452.</a></p>
+<p class="reference">Nakassis, D., and K. Pluta. 2003. “Linear A and Multidimensional Scaling.” In <i>Metron</i>, edited by K. P. Foster and R. Laffineur, 335–342. Aegaeum 24. Liège and Austin. <a href="https://sites.utexas.edu/scripts/wp-content/uploads/sites/3428/2016/07/nakassis_pluta_1999.pdf">Article.</a></p>
+<p class="reference">Pavlicek, R. 2026. <i>Linear A Research Workbench.</i> Version 3.4.0. Software and corpus snapshot. <a href="https://github.com/ryanpavlicek/linearaworkbench/tree/b243d637423dc06569a4742df6d851d350beef56">Corpus (b243d63).</a> <a href="https://github.com/ryanpavlicek/linearaworkbench/tree/af04af47171f4dbec59c4553f6e682eaa32af43c">Word parallels (af04af4).</a></p>
+<p class="reference">Tomas, H. 2001. “The Administration of Haghia Triada.” <i>Opuscula Archaeologica</i> 25, 39–55. <a href="https://hrcak.srce.hr/file/8676">Article.</a></p>
+<p class="reference">Younger, J. G. n.d. <i>Linear A Texts and Commentary.</i> University of Kansas. Earlier HTML edition preserved with the Linear A Research Workbench. <a href="https://github.com/ryanpavlicek/linearaworkbench/tree/b243d637423dc06569a4742df6d851d350beef56/public/upstream/commentary">Archived commentary.</a></p>
+<aside id="cite"><h2>Cite this report</h2>
+<p>Pavlicek, Ryan. 2026. <i>Retrieving parallels among Linear A tablets. Candidate selection and ranking in the Linear A Research Workbench.</i> Linear A Research Workbench, Technical Report No. 1. <a href="https://linearaworkbench.xyz/research/technical-report-1/">https://linearaworkbench.xyz/research/technical-report-1/</a></p>
+<p><a href="citation.bib" download>Download BibTeX</a> · <a href="SHA256SUMS.txt">File checksums</a></p></aside>
+</article></div>
+</main>
+<footer><div><span>Independent technical report · Not peer reviewed</span><a href="#top">Back to top ↑</a></div></footer>
+</body></html>

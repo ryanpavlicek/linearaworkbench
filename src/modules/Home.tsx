@@ -170,6 +170,15 @@ export default function Home() {
         </button>
       </section>
 
+      <button className="home-publication" onClick={() => open("publications")}>
+        <span>
+          <span className="home-eyebrow">Research &amp; Publications · Technical Report No. 1</span>
+          <strong>Retrieving parallels among Linear A tablets</strong>
+          <span>Read the report or try the HT 9 and HT 122 experiment.</span>
+        </span>
+        <ArrowRight size={22} aria-hidden />
+      </button>
+
       <section className="home-directory" ref={directory} aria-label="Workspace directory">
         <div className="home-directory-header">
           <h3>Workspace directory</h3>

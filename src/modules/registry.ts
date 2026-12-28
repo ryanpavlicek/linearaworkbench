@@ -17,6 +17,12 @@ export const MODULE_GROUPS: { group: string; items: ModuleDef[] }[] = [
         keywords:
           "home getting started welcome landing overview intro first credits",
       },
+      {
+        id: "publications",
+        name: "Research & Publications",
+        group: "Start",
+        keywords: "technical report paper reproduction citation HT 9 HT 122 HT9 HT122 shared spellings word parallels retrieval demonstration",
+      },
     ],
   },
   {
@@ -288,6 +294,7 @@ const SoundShiftTabs = lazy(() => import("./SoundShiftTabs"));
 export const MODULE_COMPONENTS: Record<ModuleId, ComponentType> = {
   evidence: lazy(() => import("../research/Lab")),
   home: lazy(() => import("./Home")),
+  publications: lazy(() => import("./Publications")),
   search: lazy(() => import("./CorpusSearch")),
   browse: CorpusExplorerTabs,
   plates: CorpusExplorerTabs,

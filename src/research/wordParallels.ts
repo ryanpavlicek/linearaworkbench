@@ -25,23 +25,27 @@ export const methods = {
 };
 export type WordMetric = keyof typeof methods;
 
+export function wordStatistics(documents: string[][]) {
+  const df = new Map<string, number>();
+  for (const words of documents) {
+    for (const term of new Set(words)) df.set(term, (df.get(term) ?? 0) + 1);
+  }
+  // Even objects without a usable transcription belong in N.
+  const weights = new Map([...df].map(([word, n]) => [word, Math.log(documents.length / n) ** 2]));
+  return { df, weights, documentCount: documents.length };
+}
+
 export function wordIndex(rows: Inscription[], bundled: boolean, tabletsOnly = true, single = false) {
   const records = tabletsOnly ? rows.filter(r => r.support === "Tablet") : rows;
   const faces = new Map(records.map(r => [r.id, r.words.filter(eligibleWord)]));
-  const df = new Map<string, number>();
   const documents = units(records, bundled);
-  for (const doc of documents) {
-    for (const term of new Set(doc.words.filter(eligibleWord))) df.set(term, (df.get(term) ?? 0) + 1);
-  }
   // Face controls keep the object frequencies and exclude the entire query object.
   const objects = (single ? units(records, false) : documents).map(({ id, members, site, words }) => {
     // Set preserves first occurrence, including across the two faces.
     const terms = [...new Set(words.filter(eligibleWord))];
     return { id, members, site, terms, parent: objectId(members[0], bundled) };
   });
-  // Even objects without a usable transcription belong in N.
-  const weights = new Map([...df].map(([word, n]) => [word, Math.log(documents.length / n) ** 2]));
-  return { objects, faces, df, weights, documentCount: documents.length };
+  return { objects, faces, ...wordStatistics(documents.map(doc => doc.words.filter(eligibleWord))) };
 }
 
 type Index = ReturnType<typeof wordIndex>;
@@ -56,7 +60,7 @@ type Match = {
   credit: number;
 };
 
-export function wordParallels(index: Index, query: WordObject, method: WordMetric, mask: Set<string>) {
+export function wordParallels(index: Pick<Index, "objects" | "df" | "weights">, query: WordObject, method: WordMetric, mask: Set<string>) {
   const active = (obj: WordObject) => obj.terms.filter(w => !mask.has(w));
   const mass = (words: string[]) => words.reduce((sum, w) => sum + index.weights.get(w)!, 0);
   const terms = active(query);

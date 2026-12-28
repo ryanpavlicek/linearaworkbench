@@ -33,3 +33,10 @@ This product includes data and assets from third-party sources:
   Noto Sans Cypriot, and Noto Sans Cypro Minoan (Google — Aegean script glyphs),
   Inter (Rasmus Andersson), JetBrains Mono (JetBrains), and Crimson Pro
   (Jacques Le Bailly).
+
+* Technical Report No. 1 by Ryan Pavlicek is distributed in
+  public/research/technical-report-1/. The study data in the supplement
+  and src/research/reportOne.json derive from the sources cited there.
+  See README.md and the source notices in reproduce.zip for the research
+  materials' CC BY-NC-SA 4.0 terms and underlying rights. The Workbench's
+  Apache 2.0 software license does not relicense the paper or source data.

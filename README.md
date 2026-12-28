@@ -4,6 +4,16 @@
 
 The [3.4.0 benchmarks](docs/VALIDATION.md) cover 1,721 records, 1,615 provisional objects and seven attributed IE-CoR reference vocabularies.
 
+### Research & Publications
+
+[Technical Report No. 1, *Retrieving parallels among Linear A tablets*](https://linearaworkbench.xyz/research/technical-report-1/)
+by Ryan Pavlicek examines how candidate selection affects the evaluation of word searches.
+Try the [HT 9 and HT 122 demonstration](https://linearaworkbench.xyz/#/m/publications)
+or download the [PDF](https://linearaworkbench.xyz/research/technical-report-1/report.pdf)
+and [reproducibility package](https://linearaworkbench.xyz/research/technical-report-1/reproduce.zip).
+
+### Getting started
+
 Start with **Research → Evidence Lab** for physical-object concordances, held-out predictions, blind arithmetic, experimental sign imagery and comparative controls. Download a backup before upgrading. Evidence from the different studies must be interpreted in its archaeological context.
 
 A computational research environment for the **Linear A** corpus — the
